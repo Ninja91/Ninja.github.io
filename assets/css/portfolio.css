@@ -18,6 +18,25 @@
 :root {
   --serif: Sound, Georgia, serif;
   --sans: Shore, Arial, sans-serif;
+  --mix: 0%;
+  --shade: 0;
+  --heat: 0%;
+  --glow: 0;
+  --glint: 0;
+  --dusk: #f69462;
+  --sun: 0%;
+  --moon: 32%;
+  --flock: 1;
+  --copy-fade: 1;
+  --gold: 0%;
+}
+:root.night {
+  --mix: 100%;
+  --shade: 1;
+  --sun: 32%;
+  --moon: 0%;
+  --flock: 0;
+  --gold: 100%;
 }
 * {
   box-sizing: border-box;
@@ -69,27 +88,23 @@ body:not(.enhanced) #ideas {
   margin: 32px 0;
 }
 body {
-  --paper: #faf9f5;
   --ink: #212626;
   --copy: #3f4746;
   --quiet: #616764;
   --line: #2428222b;
   --signal: #b33e1a;
-  --light: #e45126;
   background: var(--paper);
   color: var(--ink);
-  transition:
-    background-color 0.24s,
-    color 0.24s;
+  --sky: color-mix(in srgb, #fbf9f5, #151f29 var(--mix));
+  --paper: color-mix(in srgb, var(--sky), var(--dusk) var(--heat));
+  --light: color-mix(in srgb, #e45126, #ffdc9d var(--gold));
 }
 .night body {
-  --paper: #161f2a;
   --ink: #fff8eb;
   --copy: #d7dfe5;
   --quiet: #acb9c4;
   --line: #e0ecff35;
   --signal: #ffdc9d;
-  --light: #ffdc9d;
   color-scheme: dark;
 }
 #resume {
@@ -270,25 +285,190 @@ h1 {
 .actions a:first-child:hover {
   color: var(--ink);
 }
+body.enhanced .intro [aria-live] {
+  display: grid;
+  align-items: center;
+}
+body.enhanced .intro .bio {
+  display: block !important;
+  grid-area: 1/1;
+}
+html:not(.night) .intro .bio.by-night,
+.night .intro .bio.by-day {
+  visibility: hidden;
+}
+.intro .bio,
+.by-day#archive,
+#ideas {
+  opacity: var(--copy-fade);
+}
+h1 span {
+  opacity: calc(0.35 + var(--copy-fade) * 0.65);
+}
+.intro .availability,
+.actions,
+.location,
+.modes,
+.links {
+  opacity: calc(0.68 + var(--copy-fade) * 0.32);
+}
 figure {
   display: block;
   width: 105%;
   aspect-ratio: 1152 / 734;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  background: var(--sky);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.print,
+.plate,
+.skyline,
+figure::after,
+.surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.plate,
+.surface {
   background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.print {
+  mask-image: radial-gradient(circle farthest-corner at 68.14% 23.84%, transparent 7.85%, black 8.3%);
+}
+/* Only fetch the other print when a visitor switches the light. */
+html:not(.night, .turning) .starlight,
+html.night:not(.turning) .daylight {
+  display: none;
+}
+.daylight,
+.surface {
   background-image: url("../../images/rainier-day.webp");
   background-image: image-set(
     url("../../images/rainier-day.webp") 1x,
     url("../../images/rainier-day@2x.webp") 2x
   );
-  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
 }
-.night figure {
+.starlight,
+.night .surface {
   background-image: url("../../images/rainier-night.webp");
   background-image: image-set(
     url("../../images/rainier-night.webp") 1x,
     url("../../images/rainier-night@2x.webp") 2x
   );
 }
+.surface {
+  opacity: 0;
+  clip-path: inset(65.2% 0 8%);
+  mask-image:
+    radial-gradient(ellipse 14% 5.1% at var(--spot, 68% 75%), black 12%, transparent 100%),
+    url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAALeCAQAAADB67PRAAAArElEQVR42u2VwQ0DIQwER9sBLdAC3aaFtHAtUMJRwlGC80CLOOWUdx5II2Th9drmA4HYbDabzX+SRBLZcfFNF504iXiqqkQMjUiOG3ERIdriEOIQjThFFRCnSOIQWaThNnxsnq0fqWplEtUTdvEWRXTiEm+XZ/HyOnjCLIo7DofmbLamiEYUv8N65kU/J8SXzGWXvvMFWAqLg7Fs+8q2uxt3/6lMT+a/YH/Edz6BS1E1/D26LAAAAABJRU5ErkJggg==);
+  mask-size: 100% 100%;
+  mask-composite: intersect;
+}
+.starlight {
+  opacity: var(--shade);
+}
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  transform: translateX(17%);
+  mask-image: radial-gradient(ellipse 8.4% 15% at 51% 78%, black 48%, transparent 100%);
+  clip-path: inset(65% 0 0);
+  opacity: var(--glint);
+}
+figure::after {
+  content: "";
+  background: var(--dusk);
+  opacity: var(--heat);
+  z-index: 1;
+}
+.skyline {
+  fill: none;
+  stroke: none;
+}
+.solar {
+  transform: translateY(var(--sun));
+}
+.lunar {
+  transform: translateY(var(--moon));
+}
+.stars {
+  opacity: var(--shade);
+}
+.stars circle {
+  opacity: 0.1;
+}
+.lamps {
+  opacity: var(--shade);
+}
+.lamps circle {
+  opacity: 0;
+}
+.passage,
+.flock {
+  position: absolute;
+  pointer-events: none;
+  stroke: none;
+}
+.passage {
+  left: 34.722%;
+  top: 62.26%;
+  width: 7.8125%;
+  height: 11.172%;
+  color: color-mix(in srgb, #293639, #849aaa var(--mix));
+  z-index: 2;
+}
+.passage svg {
+  width: 100%;
+  height: 100%;
+}
+button:enabled .passage::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(44px, 100%);
+  height: max(44px, 100%);
+  transform: translate(-50%, -50%);
+}
+figure button:focus-visible:has(.passage)::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 2px 6px;
+  font: 14px/1.5 var(--sans);
+}
+.flock {
+  left: 14.757%;
+  top: 19.619%;
+  width: 16.493%;
+  height: 13.08%;
+  stroke: #303638;
+  stroke-width: 2.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  opacity: var(--flock);
+}
+.night .flock {
+  visibility: hidden;
+}
+.intro figure button:focus-visible {
+  outline: 2px solid var(--signal);
+}
+
 @media (min-width: 641px) {
   .intro .bio {
     text-wrap: balance;
