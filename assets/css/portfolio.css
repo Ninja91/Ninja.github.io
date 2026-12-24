@@ -93,10 +93,11 @@ body {
   color-scheme: dark;
 }
 #resume {
-  scroll-margin-top: 26rem;
+  scroll-margin-top: min(26rem, 55vh);
 }
 #work,
 #projects,
+#piano,
 #questions {
   scroll-margin-top: 5rem;
 }

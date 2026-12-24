@@ -66,6 +66,15 @@ test("day, projects, night, and keyboard return", async (t) => {
     .locator("a")
     .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON()));
   assert.ok(demo.bottom <= source.top, "Project links have separate tap targets");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('a[href="#piano"]').press("Enter");
+  await page.locator('.modes a[href="#day"]').press("Enter");
+  await page.goBack();
+  await page.locator("#questions").waitFor({ state: "visible" });
+  assert.ok(await visible(".modes a:focus"), "Back keeps focus in the header when switching modes there");
+  await page.goForward();
+  await page.locator("#projects").waitFor({ state: "visible" });
+  assert.ok(await visible(".modes a:focus"), "Forward keeps focus in the header");
   for (const width of [320, 369, 370, 390, 640, 641, 850, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     for (const mode of ["Night", "Day"]) {
@@ -87,9 +96,20 @@ test("day, projects, night, and keyboard return", async (t) => {
     await direct.goto(home + hash);
     await direct.locator(hash).waitFor({ state: "visible" });
   }
+  await direct.waitForFunction(() => history.state?.portfolioView === "#projects");
   await direct.reload();
-  assert.equal(await direct.locator("#projects summary").first().isVisible(), false);
-  assert.equal(await direct.locator("#work summary").first().isVisible(), true);
+  assert.ok(await direct.locator("#projects summary").first().isVisible(), "Reload remembers Projects at contact");
+  await direct.locator('a[href="#piano"]').press("Enter");
+  await direct.goBack();
+  await direct.locator("#projects").waitFor({ state: "visible" });
+  assert.equal(new URL(direct.url()).hash, "#contact");
+  assert.ok(await direct.locator('a[href="#piano"]:focus').isVisible(), "Back restores the question link at contact");
+  await direct.goto(home + "#ideas");
+  await direct.locator("#ideas").waitFor({ state: "visible", timeout: 2500 });
+  await direct.setViewportSize({ width: 1280, height: 320 });
+  await direct.goto(home + "#resume");
+  const resume = await direct.locator("#resume").boundingBox();
+  assert.ok(resume.y >= 0 && resume.y + resume.height <= 320, "Résumé bookmark stays in view");
   assert.deepEqual(errors, []);
   const plain = await browser.newPage({ javaScriptEnabled: false });
   await plain.goto(home);

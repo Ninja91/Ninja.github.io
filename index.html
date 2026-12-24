@@ -12,16 +12,15 @@
     <meta name="theme-color" content="#faf9f5" />
     <script>
       // Select the first illustration before the browser starts fetching it.
-      const nightRoutes = ["#night", "#questions", "#piano"];
+      const nightRoutes = ["#night", "#ideas", "#questions", "#piano"];
       const sharedRoutes = ["#contact", "#resume", "#about", "#socials"];
       const theme = document.querySelector('meta[name="theme-color"]');
       function setMode(hash) {
-        if (sharedRoutes.includes(hash)) return;
         const night = nightRoutes.includes(hash);
         document.documentElement.classList.toggle("night", night);
         theme.content = night ? "#161f2a" : "#faf9f5";
       }
-      setMode(location.hash);
+      setMode(history.state?.portfolioView ?? location.hash);
     </script>
     <link rel="icon" href="images/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="assets/webfonts/sound.woff2" as="font" type="font/woff2" crossorigin />
@@ -179,7 +178,7 @@
             <details>
               <summary>
                 <svg aria-hidden="true" class="pic"><use href="#sound" /></svg>
-                <span>How Alexa understands context</span>
+                <span>Alexa follow-ups at twice the throughput</span>
                 <span class="org">Amazon</span>
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
@@ -385,28 +384,46 @@
 
       let archive = "#work";
       function showSection(hash) {
+        // The same contact and résumé anchors can be reached from either view.
+        if (sharedRoutes.includes(hash)) {
+          if (!history.state?.portfolioView) {
+            const portfolioView = document.documentElement.classList.contains("night") ? "#night" : archive;
+            history.replaceState({ portfolioView }, "");
+          }
+          hash = history.state.portfolioView;
+        }
         setMode(hash);
-        const night = document.documentElement.classList.contains("night");
+        const night = nightRoutes.includes(hash);
         // Remember the last archive selection while reading the night pages.
-        if (!night && !sharedRoutes.includes(hash)) archive = hash === "#projects" ? "#projects" : "#work";
+        if (!night) archive = hash === "#projects" ? "#projects" : "#work";
         work.hidden = archive !== "#work";
         projects.hidden = archive !== "#projects";
         const mode = night ? "#night" : "#day";
         for (const link of document.querySelectorAll(".modes a, .tabs a")) {
           link.setAttribute("aria-current", String(link.hash === mode || link.hash === archive));
         }
+        if (hash === "#work" || hash === "#projects") {
+          announcement.textContent = document.querySelector('.tabs [aria-current="true"]').textContent.trim() + " shown";
+        }
         if (hash === "#piano") piano.open = true;
       }
 
       document.body.classList.add("enhanced");
       showSection(location.hash);
+
+      function focusSection(target) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "nearest" });
+      }
+
       window.addEventListener("hashchange", (event) => {
         const previous = new URL(event.oldURL).hash;
         showSection(location.hash);
-        if (previous === "#piano" && !nightRoutes.includes(location.hash)) {
-          document.querySelector('a[href="#piano"]').focus({ preventScroll: true });
+        if (document.activeElement.closest(".modes")) return;
+        if (previous === "#piano" && !document.documentElement.classList.contains("night")) {
+          focusSection(document.querySelector('a[href="#piano"]'));
         } else if (location.hash === "#piano") {
-          piano.querySelector("summary").focus({ preventScroll: true });
+          focusSection(piano.querySelector("summary"));
         }
       });
 
@@ -417,11 +434,8 @@
           const hash = link === dayLink && archive === "#projects" ? archive : link.hash;
           if (hash !== location.hash) history.pushState(null, "", hash);
           showSection(hash);
-          if (link.closest(".tabs")) announcement.textContent = link.textContent.trim() + " shown";
           if (link.classList.contains("tease")) {
-            const target = hash === "#piano" ? piano.querySelector("summary") : workLink;
-            target.focus({ preventScroll: true });
-            target.scrollIntoView({ block: "nearest" });
+            focusSection(hash === "#piano" ? piano.querySelector("summary") : workLink);
           }
         });
       }
