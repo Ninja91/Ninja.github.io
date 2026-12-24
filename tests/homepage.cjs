@@ -124,3 +124,72 @@ test("day, projects, night, and keyboard return", async (t) => {
     );
   }
 });
+
+test("Rainier changes light and a moving pointer disturbs only the lake", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 728, height: 1000 },
+    reducedMotion: "no-preference",
+    offline: true,
+  });
+  const prints = [];
+  page.on("request", (request) => {
+    if (request.url().includes("rainier-")) prints.push(request.url().split("/").pop());
+  });
+  await page.goto(home);
+  page.setDefaultTimeout(5000);
+  const scene = page.locator("figure");
+  await page.waitForFunction(
+    () => document.querySelector(".passage")?.getAnimations()[0]?.playState === "running",
+  );
+  assert.deepEqual(prints, ["rainier-day.webp"]);
+  for (const mode of ["day", "night"]) {
+    if (mode === "night") {
+      await page.getByRole("button", { name: "Switch to Night" }).click();
+      await page.locator("html.turning").waitFor({ state: "attached" });
+      await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
+      assert.deepEqual(prints, ["rainier-day.webp", "rainier-night.webp"]);
+      assert.equal(await page.locator(".stars circle").count(), 8);
+    }
+    // Hold the boat, birds and stars so only the water can change.
+    await scene.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.pause()));
+    const { x, y, width, height } = await scene.boundingBox();
+    const clip = { x: x + width * 0.48, y: y + height * 0.66, width: width * 0.4, height: height * 0.2 };
+    const water = () => page.screenshot({ clip });
+    const rest = await water();
+    await page.mouse.move(x + width * 0.49, y + height * 0.75);
+    await page.mouse.move(x + width * 0.68, y + height * 0.75, { steps: 48 });
+    const moving = await water();
+    const changed = await page.evaluate(
+      async (images) => {
+        const pixels = await Promise.all(
+          images.map(async (data) => {
+            const image = new Image();
+            image.src = "data:image/png;base64," + data;
+            await image.decode();
+            const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d");
+            canvas.drawImage(image, 0, 0);
+            return canvas.getImageData(0, 0, image.width, image.height).data;
+          }),
+        );
+        let count = 0;
+        for (let i = 0; i < pixels[0].length; i += 4) {
+          if (Math.abs(pixels[0][i + 1] - pixels[1][i + 1]) >= 8) count++;
+        }
+        return count;
+      },
+      [rest, moving].map((png) => png.toString("base64")),
+    );
+    assert(changed > 50, mode + " sweep did not visibly change the lake");
+    await page.mouse.move(0, 0);
+    await page.waitForFunction(() => !document.querySelector(".surface").getAnimations().length);
+    assert((await water()).equals(rest), mode + " water did not settle");
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Switch to Day" }).click();
+  assert.equal(await page.locator("html.turning, html.night").count(), 0);
+  assert.ok(
+    await scene.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === "paused")),
+  );
+});
