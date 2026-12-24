@@ -1,447 +1,464 @@
-<!DOCTYPE HTML>
-<!--
-	Dimension by HTML5 UP
-	html5up.net | @ajlkn
-	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
--->
-<html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nitin Jain — Machine Learning Engineer in Seattle</title>
+    <meta
+      name="description"
+      content="Nitin Jain’s work on wearable AI, Amazon Alexa and PyTorch, plus personal projects and questions about AI that learns on your own device."
+    />
+    <link rel="canonical" href="https://nitinjain.me/" />
+    <meta name="theme-color" content="#faf9f5" />
+    <script>
+      // Select the first illustration before the browser starts fetching it.
+      const nightRoutes = ["#night", "#questions", "#piano"];
+      const sharedRoutes = ["#contact", "#resume", "#about", "#socials"];
+      const theme = document.querySelector('meta[name="theme-color"]');
+      function setMode(hash) {
+        if (sharedRoutes.includes(hash)) return;
+        const night = nightRoutes.includes(hash);
+        document.documentElement.classList.toggle("night", night);
+        theme.content = night ? "#161f2a" : "#faf9f5";
+      }
+      setMode(location.hash);
+    </script>
+    <link rel="icon" href="images/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/webfonts/sound.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/webfonts/shore.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="assets/css/portfolio.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://nitinjain.me/" />
+    <meta property="og:title" content="Nitin Jain — Machine Learning Engineer" />
+    <meta
+      property="og:description"
+      content="On-device AI, personal projects and questions I’m exploring after hours."
+    />
+    <meta property="og:image" content="https://nitinjain.me/images/portfolio.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Nitin Jain, machine learning engineer, alongside a print of Mount Rainier."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Nitin Jain",
+        "jobTitle": "Machine Learning Engineer",
+        "url": "https://nitinjain.me/",
+        "sameAs": [
+          "https://github.com/Ninja91",
+          "https://www.linkedin.com/in/nitinajain/",
+          "https://medium.com/@nitin_jain",
+          "https://www.twitter.com/anitinjain"
+        ]
+      }
+    </script>
+  </head>
+  <body id="day">
+    <svg aria-hidden="true" style="display: none">
+      <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 18 6M6.5 6H18v11.5" /></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /></symbol>
+      <symbol id="moon" viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.7 14Z" /></symbol>
+      <symbol id="sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" fill="currentColor" />
+        <path
+          d="M12 1v3m0 16v3M1 12h3m16 0h3M4.25 4.25l2.1 2.1m11.3 11.3 2.1 2.1m0-15.5-2.1 2.1m-11.3 11.3-2.1 2.1"
+        />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7" /></symbol>
+      <symbol id="glasses" viewBox="0 0 40 34">
+        <path
+          d="M2 14q9-2 16 0h4q7-2 16 0l-2 8q-1 4-6 4-6 0-7-5l-1-4q-2-2-4 0l-1 4q-1 5-7 5-5 0-6-4ZM2 14l5-6q2-2 5 1m26 5-5-6q-2-2-5 1M7 17l2-1M32 17h1"
+        />
+      </symbol>
+      <symbol id="sound" viewBox="0 0 40 34">
+        <path d="M2 15v4m4-8v12m4-17v22m4-15v8m4-12v16m4-23v30m4-23v16m4-11v6m4-10v14m4-9v4" />
+      </symbol>
+      <symbol id="chip" viewBox="0 0 40 34">
+        <rect x="8.5" y="5.5" width="23" height="23" rx="3" />
+        <path
+          d="M15 11.5h10v11H15zM14 2v3m6-3v3m6-3v3M14 29v3m6-3v3m6-3v3M5 11h3m-3 6h3m-3 6h3m24-12h3m-3 6h3m-3 6h3"
+        />
+      </symbol>
+      <symbol id="road" viewBox="0 0 40 34">
+        <path d="M3 30 16 5m21 25L24 5m-4 0v4m0 5v5m0 6v6M3 8V5h5m24 0h5v3" />
+      </symbol>
+      <symbol id="receipt" viewBox="0 0 40 34">
+        <path d="M9 31V3l4 3 4-3 4 3 4-3 5 3v25l-4-3-4 3-4-3-4 3-2-2Z M14 12h11m-11 5h11m-11 5h6" />
+      </symbol>
+      <symbol id="spark" viewBox="0 0 40 34">
+        <path
+          d="M16 3Q15 17 3 18q12 1 13 14 2-13 14-14Q18 17 16 3Zm15-2Q30 8 24 8q6 1 7 7 1-6 7-7-6 0-7-7Z"
+        />
+      </symbol>
+    </svg>
+    <div id="night" class="page">
+      <header>
+        <div class="mast">
+          <svg class="mark" aria-hidden="true" viewBox="0 0 54 34">
+            <path d="M2 30V5h4l13 18V5h3v25h-4L5 12v18zm50 0V5h-4L35 23V5h-3v25h4l13-18v18Z" />
+            <circle cx="27" cy="7" r="3.2" />
+          </svg>
+          <div class="location">
+            <div>Seattle<span>, WA</span></div>
+            <time></time>
+          </div>
+        </div>
+        <nav class="modes" aria-label="Portfolio view">
+          <a href="#day" aria-current="true" aria-label="Day, work and projects">
+            <svg aria-hidden="true"><use href="#sun" /></svg>
+            Day
+          </a>
+          <a href="#night" aria-current="false" aria-label="Night, open questions">
+            <svg aria-hidden="true"><use href="#moon" /></svg>
+            Night
+          </a>
+        </nav>
+      </header>
+      <main>
+        <section id="about" class="intro" aria-label="Introduction">
+          <div>
+            <h1>Nitin <span>Jain</span></h1>
+            <div aria-live="polite">
+              <p class="by-day bio">
+                I’m a machine learning engineer. I build AI that fits in a pair of glasses or on your wrist.
+              </p>
+              <p class="by-night bio">
+                I want an AI that learns on my own device overnight and asks me a better question in the
+                morning.
+              </p>
+            </div>
+            <p class="availability">I’d love to hear what your team is building.</p>
+            <div class="actions">
+              <a href="mailto:hi@nitinjain.me">
+                <span>Get in touch</span>
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
+              <a id="resume" href="resume.pdf" target="_blank" rel="noopener">
+                Résumé
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
+            </div>
+          </div>
+          <figure aria-hidden="true"></figure>
+        </section>
+        <section class="by-day" id="archive" aria-label="Portfolio">
+          <div class="heading">
+            <nav class="tabs" aria-label="Browse work">
+              <a aria-current="true" href="#work">Selected work</a>
+              <a aria-current="false" href="#projects">Projects</a>
+            </nav>
+            <a class="navlink" href="https://medium.com/@nitin_jain" target="_blank" rel="noopener">
+              Writing
+              <svg aria-hidden="true"><use href="#out" /></svg>
+            </a>
+          </div>
+          <span role="status" class="visually-hidden"></span>
+          <div class="list" id="work">
+            <h2>Selected work</h2>
+            <details>
+              <summary>
+                <svg aria-hidden="true" class="pic"><use href="#glasses" /></svg>
+                <span>On-device AI for wearables</span>
+                <span class="org">Meta Reality Labs</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  I led the development of gesture models for the Meta Neural Band from research to launch.
+                  To stay within the wristband’s power budget, I experimented with models that use fewer
+                  than eight bits per weight. I also worked on AI for Ray-Ban Meta glasses.
+                </p>
+              </div>
+            </details>
 
-<head>
-	<title>Nitin Jain</title>
-	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" /> 	<meta name="description" content="Nitin Jain — ML engineer working on edge ML. Portfolio, projects, and writing." /> 	<link rel="canonical" href="https://nitinjain.me/" /> 	<link rel="icon" href="/favicon.ico" /> 	<meta property="og:title" content="Nitin Jain" /> 	<meta property="og:description" content="Nitin Jain — ML engineer working on edge ML. Portfolio, projects, and writing." /> 	<meta property="og:url" content="https://nitinjain.me/" /> 	<meta property="og:type" content="website" /> 	<meta name="twitter:card" content="summary" /> 	<meta name="twitter:title" content="Nitin Jain" /> 	<meta name="twitter:description" content="Nitin Jain — ML engineer working on edge ML. Portfolio, projects, and writing." />
-	<link rel="stylesheet" href="assets/css/main.css" />
-	<noscript>
-		<link rel="stylesheet" href="assets/css/noscript.css" />
-	</noscript>
-	<meta charset="UTF-8">
-	<!-- Global site tag (gtag.js) - Google Analytics -->
-	<script async src="https://www.googletagmanager.com/gtag/js?id=G-0BB3LXHYCM"></script>
-	<script>
-		window.dataLayer = window.dataLayer || [];
-		function gtag() { dataLayer.push(arguments); }
-		gtag('js', new Date());
+            <details>
+              <summary>
+                <svg aria-hidden="true" class="pic"><use href="#sound" /></svg>
+                <span>How Alexa understands context</span>
+                <span class="org">Amazon</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  I helped Alexa use earlier turns in a conversation to understand what someone meant. I also
+                  led the team building a service that predicted which follow-up action might be useful. By
+                  changing when we fetched and cached information, we doubled throughput to more than 200
+                  requests per second.
+                </p>
+                <a href="https://patents.google.com/patent/US11527237B1/en" target="_blank" rel="noopener">
+                  Read the patent
+                  <svg aria-hidden="true"><use href="#out" /></svg>
+                </a>
+              </div>
+            </details>
 
-		gtag('config', 'G-0BB3LXHYCM');
-	</script>
-	
-		
-</head>
+            <details>
+              <summary>
+                <svg aria-hidden="true" class="pic"><use href="#chip" /></svg>
+                <span>Running PyTorch models on Arm chips</span>
+                <span class="org">Open source</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  I worked with Arm on ExecuTorch so more of a model can run on a device’s neural accelerator.
+                  One contribution lets a matrix operation use 16-bit activations with 8-bit weights.
+                </p>
+                <a href="https://github.com/pytorch/executorch/pull/13801" target="_blank" rel="noopener">
+                  See the code on GitHub
+                  <svg aria-hidden="true"><use href="#out" /></svg>
+                </a>
+              </div>
+            </details>
+          </div>
+          <div class="list" id="projects">
+            <h2>Projects</h2>
+            <details>
+              <summary>
+                <svg aria-hidden="true" class="pic"><use href="#road" /></svg>
+                <span>The road to 12 million vehicles</span>
+                <span class="org">Data story</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  How did Bengaluru end up with more than 12 million registered vehicles? I traced the rise of
+                  two-wheelers and the changing mix of traffic in an interactive visual history.
+                </p>
+                <a href="projects/bangalore-vehicles/index.html" target="_blank" rel="noopener">
+                  Explore the story
+                  <svg aria-hidden="true"><use href="#out" /></svg>
+                </a>
+              </div>
+            </details>
 
-<body class="is-preload">
+            <details>
+              <summary>
+                <svg aria-hidden="true" class="pic"><use href="#receipt" /></svg>
+                <span>Expense Explorer</span>
+                <span class="org">Personal finance</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  I built a tool that turns PDF statements into a searchable picture of spending. It spots
+                  recurring subscriptions and lets you ask questions about individual transactions.
+                </p>
+                <a href="projects/expense-explorer/index.html" target="_blank" rel="noopener">
+                  Open the project
+                  <svg aria-hidden="true"><use href="#out" /></svg>
+                </a>
+                <a href="https://github.com/Ninja91/ExpenseExplorer" target="_blank" rel="noopener">
+                  Source code
+                  <svg aria-hidden="true"><use href="#out" /></svg>
+                </a>
+              </div>
+            </details>
 
-	<!-- Wrapper -->
-	<div id="wrapper">
+            <details>
+              <summary>
+                <svg aria-hidden="true" class="pic"><use href="#spark" /></svg>
+                <span>Muse in the Wild</span>
+                <span class="org">Personal AI</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  I collected twelve examples of how people use a personal AI agent, with walkthroughs and
+                  prompts you can try.
+                </p>
+                <a href="projects/muse-in-the-wild/index.html" target="_blank" rel="noopener">
+                  View the collection
+                  <svg aria-hidden="true"><use href="#out" /></svg>
+                </a>
+              </div>
+            </details>
+          </div>
+          <a class="tease" href="#piano">
+            <span class="label">
+              <svg aria-hidden="true"><use href="#moon" /></svg>
+              After hours
+            </span>
+            <span class="quote">
+              If I play the same wrong note every day, will my AI learn the mistake or point it out?
+            </span>
+            <svg aria-hidden="true" class="go"><use href="#arrow" /></svg>
+          </a>
+        </section>
+        <section class="by-night" id="ideas" aria-label="Open questions">
+          <div class="heading">
+            <h2>Questions I’m exploring</h2>
+            <a class="navlink" href="https://medium.com/@nitin_jain" target="_blank" rel="noopener">
+              Writing
+              <svg aria-hidden="true"><use href="#out" /></svg>
+            </a>
+          </div>
+          <div class="list" id="questions">
+            <details id="piano">
+              <summary>
+                <span class="number" aria-hidden="true">01</span>
+                <span>Can an AI tell a habit from a mistake?</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  I play piano. If I keep arriving late on the same note, a model might decide that’s my
+                  style. I’d like it to play two versions back to me and ask which one I meant. What would it
+                  need to learn about me to know when to ask?
+                </p>
+              </div>
+            </details>
 
-		<!-- Header -->
-		<header id="header">
-			<div class="logo">
-				<span class="icon fa-snowflake"></span>
-				<!-- <img id="personal_logo" src="images/personal_logo.png">> -->
-			</div>
-			<div class="content">
-				<div class="inner">
-					<h1>Nitin Jain</h1>
-					<p>Hi, I am Nitin! I am an ML engineer doing Edge ML for neural band and Meta Ray-Ban glasses at
-						Meta Reality Labs, while evangelizing edge computing. <br>I am also an amateur pianist and a
-						math head.</p>
-				</div>
-			</div>
-			<nav>
-				<ul>
-					<li><a href="resume.pdf">Resume</a></li>
-					<li><a href="#about">About</a></li>
-					<li><a href="#work">Work</a></li>
-					<li><a href="#projects">Projects</a></li>
-					<li><a href="https://medium.com/@nitin_jain">Blog</a></li>
-					<li><a href="#contact">Contact</a></li>
-					<!-- <li><a href="#elements">Elements</a></li> -->
-				</ul>
-			</nav>
-		</header>
+            <details>
+              <summary>
+                <span class="number" aria-hidden="true">02</span>
+                <span>What should a personal AI forget?</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  I’d like to build a wearable that helps a local model learn from my day overnight. Could it
+                  learn that I think better on walks, then discard the recordings and keep that one
+                  observation? How would I correct it if it guessed wrong?
+                </p>
+              </div>
+            </details>
 
-		<!-- Main -->
-		<div id="main">
+            <details>
+              <summary>
+                <span class="number" aria-hidden="true">03</span>
+                <span>Can our models work together and keep our lives private?</span>
+                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
+              </summary>
+              <div class="more">
+                <p>
+                  Imagine two researchers circling the same problem in private notebooks. Could their local
+                  models discover the shared question, then ask permission to introduce them without either
+                  notebook leaving its owner’s device?
+                </p>
+              </div>
+            </details>
+          </div>
+          <a class="tease" href="#work">
+            <span class="label">
+              <svg aria-hidden="true"><use href="#sun" /></svg>
+              Back to day
+            </span>
+            <span class="quote">What I’ve built so far</span>
+            <svg aria-hidden="true" class="go"><use href="#arrow" /></svg>
+          </a>
+        </section>
+      </main>
+      <footer id="contact">
+        <a href="mailto:hi@nitinjain.me">
+          hi@nitinjain.me
+          <svg aria-hidden="true"><use href="#out" /></svg>
+        </a>
+        <nav id="socials" class="links" aria-label="Profiles">
+          <a href="https://github.com/Ninja91" target="_blank" rel="noopener">
+            GitHub
+            <svg aria-hidden="true"><use href="#out" /></svg>
+          </a>
+          <a href="https://www.linkedin.com/in/nitinajain/" target="_blank" rel="noopener">
+            LinkedIn
+            <svg aria-hidden="true"><use href="#out" /></svg>
+          </a>
+          <a href="https://www.twitter.com/anitinjain" target="_blank" rel="noopener">
+            Twitter
+            <svg aria-hidden="true"><use href="#out" /></svg>
+          </a>
+        </nav>
+      </footer>
+    </div>
+    <script>
+      const work = document.querySelector("#work");
+      const projects = document.querySelector("#projects");
+      const piano = document.querySelector("#piano");
+      const announcement = document.querySelector('[role="status"]');
+      const dayLink = document.querySelector('.modes a[href="#day"]');
+      const workLink = document.querySelector('.tabs a[href="#work"]');
 
-			<!-- Intro -->
-			<article id="resume">
-				<h2 class="major">Work</h2>
-				<span class="image main"><img src="images/Alexa-LP.png" alt="" /></span>
-				<h3> Meta Reality Labs (ex-Alexa)</h3>
-				<p>Currently working on Edge ML for neural band and Meta Ray-Ban glasses at Meta Reality Labs.
-					<br />Previously, I worked on building proactive suggestions and improving the natural language and
-					conversational understanding systems of Amazon Alexa. As part of that work, I built ML
-					infrastructure, asynchronous workloads and sampling techniques to create training datasets.</p>
-				<hr>
-				<h3> Cisco Telepresence</h3>
-				<span class="image second"><img src="images/telepresence.jpeg" alt="" /></span>
-				<p>Contributed towards camera algorithms for Cisco's telepresence org.</p>
+      let archive = "#work";
+      function showSection(hash) {
+        setMode(hash);
+        const night = document.documentElement.classList.contains("night");
+        // Remember the last archive selection while reading the night pages.
+        if (!night && !sharedRoutes.includes(hash)) archive = hash === "#projects" ? "#projects" : "#work";
+        work.hidden = archive !== "#work";
+        projects.hidden = archive !== "#projects";
+        const mode = night ? "#night" : "#day";
+        for (const link of document.querySelectorAll(".modes a, .tabs a")) {
+          link.setAttribute("aria-current", String(link.hash === mode || link.hash === archive));
+        }
+        if (hash === "#piano") piano.open = true;
+      }
 
-			</article>
+      document.body.classList.add("enhanced");
+      showSection(location.hash);
+      window.addEventListener("hashchange", (event) => {
+        const previous = new URL(event.oldURL).hash;
+        showSection(location.hash);
+        if (previous === "#piano" && !nightRoutes.includes(location.hash)) {
+          document.querySelector('a[href="#piano"]').focus({ preventScroll: true });
+        } else if (location.hash === "#piano") {
+          piano.querySelector("summary").focus({ preventScroll: true });
+        }
+      });
 
-			<!-- Work -->
-			<article id="work">
-				<h2 class="major">Work</h2>
-				<span class="image main"><img src="images/Alexa-LP.png" alt="" /></span>
-				<h3> Meta Reality Labs (ex-Alexa)</h3>
-				<p>Currently working on Edge ML for neural band and Meta Ray-Ban glasses at Meta Reality Labs.
-					<br />Previously, I worked on building proactive suggestions and improving the natural language and
-					conversational understanding systems of Amazon Alexa. As part of that work, I built ML
-					infrastructure, asynchronous workloads and sampling techniques to create training datasets.</p>
-				<hr>
-				<h3> Cisco Telepresence</h3>
-				<span class="image second"><img src="images/telepresence.jpeg" alt="" /></span>
-				<p>Contributed towards camera algorithms for Cisco's telepresence org.</p>
+      for (const link of document.querySelectorAll('a[href^="#"]')) {
+        link.addEventListener("click", (event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const hash = link === dayLink && archive === "#projects" ? archive : link.hash;
+          if (hash !== location.hash) history.pushState(null, "", hash);
+          showSection(hash);
+          if (link.closest(".tabs")) announcement.textContent = link.textContent.trim() + " shown";
+          if (link.classList.contains("tease")) {
+            const target = hash === "#piano" ? piano.querySelector("summary") : workLink;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: "nearest" });
+          }
+        });
+      }
 
-			</article>
+      const time = document.querySelector("time");
+      const clock = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Los_Angeles",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      function updateTime() {
+        const now = new Date();
+        time.dateTime = now.toISOString();
+        time.textContent = clock.format(now);
+      }
+      updateTime();
+      setInterval(updateTime, 30000);
 
-			<!-- Projects -->
-			<article id="projects">
-				<h2 class="major">Projects</h2>
-				<p>A collection of my recent projects and experiments.</p>
-				<section>
-					<div class="project-card">
-						<h3>Expense Explorer 🍎🚀</h3>
-						<p>A premium financial intelligence suite. Extracts transactions from PDFs, detects
-							subscriptions, and provides AI-powered insights using **TensorLake** and **Gemini**.</p>
-						<ul class="actions">
-							<li><a href="projects/expense-explorer/index.html" class="button primary">View Project</a>
-							</li>
-							<li><a href="https://github.com/Ninja91/ExpenseExplorer" class="button">Source Code</a></li>
-						</ul>
-					</div>
-					<hr />
-					<div class="project-card">
-						<h3>Bangalore Vehicles Story 🚦📈</h3>
-						<p>An interactive, animated D3.js scrollytelling data visualization detailing how Bangalore accumulated over 12 million registered vehicles, analyzing growth patterns, two-wheeler dominance, and urban transit challenges.</p>
-						<ul class="actions">
-							<li><a href="projects/bangalore-vehicles/index.html" class="button primary">View Project</a></li>
-						</ul>
-					</div>
-					<hr />
-					<div class="project-card">
-						<h3>Muse in the Wild 🤖✨</h3>
-						<p>A curated showcase of real things real people got done with Meta's personal AI agent — 12 standout use cases with animated walkthroughs and copy-paste prompts, refreshed from a daily digest tracking 58 cases and counting.</p>
-						<ul class="actions">
-							<li><a href="projects/muse-in-the-wild/index.html" class="button primary">View Project</a></li>
-						</ul>
-					</div>
-				</section>
-			</article>
-
-
-			<!-- About -->
-			<article id="about">
-				<h2 class="major">About</h2>
-				<span class="image main"><img src="images/nitin.jpeg" alt="" /></span>
-				<p>I am a Software Engineer at Meta Reality Labs, where I work on Edge ML for neural band and Meta
-					Ray-Ban glasses after previously improving Amazon Alexa's conversational capabilities. Based out of
-					Seattle, WA and have grown to love all things typical to NorthWest like coffee and hiking 😊. In my
-					pastime, I enjoy composing music, board games and bouldering.
-					ML, NLP and optimization were my areas of interest in Masters. I am really interested in bottom up
-					solutions and crowd sourced ideas. </p>
-			</article>
-
-			<!-- Contact -->
-			<article id="contact">
-				<h2 class="major">Contact</h2>
-				<p>Feel free to reach out to me on Twitter:</p>
-				<ul class="icons">
-					<li>
-						<a href="https://www.twitter.com/anitinjain" class="icon brands fa-twitter" target="_blank">
-							<span class="label">Twitter</span>
-						</a>
-					</li>
-				</ul>
-			</article>
-
-			<!-- Elements -->
-			<article id="elements">
-				<h2 class="major">Elements</h2>
-
-				<section>
-					<h3 class="major">Text</h3>
-					<p>This is <b>bold</b> and this is <strong>strong</strong>. This is <i>italic</i> and this is
-						<em>emphasized</em>.
-						This is <sup>superscript</sup> text and this is <sub>subscript</sub> text.
-						This is <u>underlined</u> and this is code: <code>for (;;) { ... }</code>. Finally, <a
-							href="#">this is a link</a>.
-					</p>
-					<hr />
-					<h2>Heading Level 2</h2>
-					<h3>Heading Level 3</h3>
-					<h4>Heading Level 4</h4>
-					<h5>Heading Level 5</h5>
-					<h6>Heading Level 6</h6>
-					<hr />
-					<h4>Blockquote</h4>
-					<blockquote>Fringilla nisl. Donec accumsan interdum nisi, quis tincidunt felis sagittis eget tempus
-						euismod. Vestibulum ante ipsum primis in faucibus vestibulum. Blandit adipiscing eu felis
-						iaculis volutpat ac adipiscing accumsan faucibus. Vestibulum ante ipsum primis in faucibus lorem
-						ipsum dolor sit amet nullam adipiscing eu felis.</blockquote>
-					<h4>Preformatted</h4>
-					<pre><code>i = 0;
-
-while (!deck.isInOrder()) {
-    print 'Iteration ' + i;
-    deck.shuffle();
-    i++;
-}
-
-print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
-				</section>
-
-				<section>
-					<h3 class="major">Lists</h3>
-
-					<h4>Unordered</h4>
-					<ul>
-						<li>Dolor pulvinar etiam.</li>
-						<li>Sagittis adipiscing.</li>
-						<li>Felis enim feugiat.</li>
-					</ul>
-
-					<h4>Alternate</h4>
-					<ul class="alt">
-						<li>Dolor pulvinar etiam.</li>
-						<li>Sagittis adipiscing.</li>
-						<li>Felis enim feugiat.</li>
-					</ul>
-
-					<h4>Ordered</h4>
-					<ol>
-						<li>Dolor pulvinar etiam.</li>
-						<li>Etiam vel felis viverra.</li>
-						<li>Felis enim feugiat.</li>
-						<li>Dolor pulvinar etiam.</li>
-						<li>Etiam vel felis lorem.</li>
-						<li>Felis enim et feugiat.</li>
-					</ol>
-					<h4>Icons</h4>
-					<ul class="icons">
-						<li><a href="#" class="icon brands fa-twitter"><span class="label">Twitter</span></a></li>
-						<li><a href="#" class="icon brands fa-facebook-f"><span class="label">Facebook</span></a></li>
-						<li><a href="#" class="icon brands fa-instagram"><span class="label">Instagram</span></a></li>
-						<li><a href="#" class="icon brands fa-github"><span class="label">Github</span></a></li>
-					</ul>
-
-					<h4>Actions</h4>
-					<ul class="actions">
-						<li><a href="#" class="button primary">Default</a></li>
-						<li><a href="#" class="button">Default</a></li>
-					</ul>
-					<ul class="actions stacked">
-						<li><a href="#" class="button primary">Default</a></li>
-						<li><a href="#" class="button">Default</a></li>
-					</ul>
-				</section>
-
-				<section>
-					<h3 class="major">Table</h3>
-					<h4>Default</h4>
-					<div class="table-wrapper">
-						<table>
-							<thead>
-								<tr>
-									<th>Name</th>
-									<th>Description</th>
-									<th>Price</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr>
-									<td>Item One</td>
-									<td>Ante turpis integer aliquet porttitor.</td>
-									<td>29.99</td>
-								</tr>
-								<tr>
-									<td>Item Two</td>
-									<td>Vis ac commodo adipiscing arcu aliquet.</td>
-									<td>19.99</td>
-								</tr>
-								<tr>
-									<td>Item Three</td>
-									<td> Morbi faucibus arcu accumsan lorem.</td>
-									<td>29.99</td>
-								</tr>
-								<tr>
-									<td>Item Four</td>
-									<td>Vitae integer tempus condimentum.</td>
-									<td>19.99</td>
-								</tr>
-								<tr>
-									<td>Item Five</td>
-									<td>Ante turpis integer aliquet porttitor.</td>
-									<td>29.99</td>
-								</tr>
-							</tbody>
-							<tfoot>
-								<tr>
-									<td colspan="2"></td>
-									<td>100.00</td>
-								</tr>
-							</tfoot>
-						</table>
-					</div>
-
-					<h4>Alternate</h4>
-					<div class="table-wrapper">
-						<table class="alt">
-							<thead>
-								<tr>
-									<th>Name</th>
-									<th>Description</th>
-									<th>Price</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr>
-									<td>Item One</td>
-									<td>Ante turpis integer aliquet porttitor.</td>
-									<td>29.99</td>
-								</tr>
-								<tr>
-									<td>Item Two</td>
-									<td>Vis ac commodo adipiscing arcu aliquet.</td>
-									<td>19.99</td>
-								</tr>
-								<tr>
-									<td>Item Three</td>
-									<td> Morbi faucibus arcu accumsan lorem.</td>
-									<td>29.99</td>
-								</tr>
-								<tr>
-									<td>Item Four</td>
-									<td>Vitae integer tempus condimentum.</td>
-									<td>19.99</td>
-								</tr>
-								<tr>
-									<td>Item Five</td>
-									<td>Ante turpis integer aliquet porttitor.</td>
-									<td>29.99</td>
-								</tr>
-							</tbody>
-							<tfoot>
-								<tr>
-									<td colspan="2"></td>
-									<td>100.00</td>
-								</tr>
-							</tfoot>
-						</table>
-					</div>
-				</section>
-
-				<section>
-					<h3 class="major">Buttons</h3>
-					<ul class="actions">
-						<li><a href="#" class="button primary">Primary</a></li>
-						<li><a href="#" class="button">Default</a></li>
-					</ul>
-					<ul class="actions">
-						<li><a href="#" class="button">Default</a></li>
-						<li><a href="#" class="button small">Small</a></li>
-					</ul>
-					<ul class="actions">
-						<li><a href="#" class="button primary icon solid fa-download">Icon</a></li>
-						<li><a href="#" class="button icon solid fa-download">Icon</a></li>
-					</ul>
-					<ul class="actions">
-						<li><span class="button primary disabled">Disabled</span></li>
-						<li><span class="button disabled">Disabled</span></li>
-					</ul>
-				</section>
-
-				<section>
-					<h3 class="major">Form</h3>
-					<form method="post" action="#">
-						<div class="fields">
-							<div class="field half">
-								<label for="demo-name">Name</label>
-								<input type="text" name="demo-name" id="demo-name" value="" placeholder="Jane Doe" />
-							</div>
-							<div class="field half">
-								<label for="demo-email">Email</label>
-								<input type="email" name="demo-email" id="demo-email" value=""
-									placeholder="jane@untitled.tld" />
-							</div>
-							<div class="field">
-								<label for="demo-category">Category</label>
-								<select name="demo-category" id="demo-category">
-									<option value="">-</option>
-									<option value="1">Manufacturing</option>
-									<option value="1">Shipping</option>
-									<option value="1">Administration</option>
-									<option value="1">Human Resources</option>
-								</select>
-							</div>
-							<div class="field half">
-								<input type="radio" id="demo-priority-low" name="demo-priority" checked>
-								<label for="demo-priority-low">Low</label>
-							</div>
-							<div class="field half">
-								<input type="radio" id="demo-priority-high" name="demo-priority">
-								<label for="demo-priority-high">High</label>
-							</div>
-							<div class="field half">
-								<input type="checkbox" id="demo-copy" name="demo-copy">
-								<label for="demo-copy">Email me a copy</label>
-							</div>
-							<div class="field half">
-								<input type="checkbox" id="demo-human" name="demo-human" checked>
-								<label for="demo-human">Not a robot</label>
-							</div>
-							<div class="field">
-								<label for="demo-message">Message</label>
-								<textarea name="demo-message" id="demo-message" placeholder="Enter your message"
-									rows="6"></textarea>
-							</div>
-						</div>
-						<ul class="actions">
-							<li><input type="submit" value="Send Message" class="primary" /></li>
-							<li><input type="reset" value="Reset" /></li>
-						</ul>
-					</form>
-				</section>
-
-			</article>
-
-		</div>
-
-		<!-- Footer -->
-		<footer id="footer">
-			<ul class="icons" id="socials">
-				<li>
-					<a href="https://www.linkedin.com/in/nitinajain/" class="icon brands fa-linkedin" target="_blank">
-						<span class="label">LinkedIn</span></a>
-				</li>
-				<li>
-					<a href="https://www.instagram.com/nit.in.jain" class="icon brands fa-instagram" target="_blank">
-						<span class="label">Instagram</span></a>
-				</li>
-				<li>
-					<a href="https://www.twitter.com/anitinjain" class="icon brands fa-twitter" target="_blank">
-						<span class="label">Twitter</span></a>
-				</li>
-				<li>
-					<a href="https://github.com/Ninja91" class="icon brands fa-github" target="_blank">
-						<span class="label">GitHub</span></a>
-				</li>
-			</ul>
-			<p class="copyright">&copy; nitinjain.me. Design: <a href="https://html5up.net">HTML5 UP</a>.</p>
-		</footer>
-
-	</div>
-
-	<!-- BG -->
-	<div id="bg"></div>
-
-	<!-- Scripts -->
-	<script src="assets/js/jquery.min.js"></script>
-	<script src="assets/js/browser.min.js"></script>
-	<script src="assets/js/breakpoints.min.js"></script>
-	<script src="assets/js/util.js"></script>
-	<script src="assets/js/main.js"></script>
-
-</body>
-
+      if (location.hostname === "nitinjain.me")
+        window.addEventListener(
+          "load",
+          () => {
+            const id = "G-0BB3LXHYCM";
+            window.dataLayer = window.dataLayer || [];
+            function gtag() {
+              window.dataLayer.push(arguments);
+            }
+            gtag("js", new Date());
+            gtag("config", id);
+            const tag = document.createElement("script");
+            tag.async = true;
+            tag.fetchPriority = "low";
+            tag.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+            document.head.append(tag);
+          },
+          { once: true },
+        );
+    </script>
+  </body>
 </html>
