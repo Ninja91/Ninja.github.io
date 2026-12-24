@@ -9,7 +9,7 @@
       content="Nitin Jain’s work on wearable AI, Amazon Alexa and PyTorch, plus personal projects and questions about AI that learns on your own device."
     />
     <link rel="canonical" href="https://nitinjain.me/" />
-    <meta name="theme-color" content="#faf9f5" />
+    <meta name="theme-color" content="#fbf9f5" />
     <script>
       // Select the first illustration before the browser starts fetching it.
       const nightRoutes = ["#night", "#ideas", "#questions", "#piano"];
@@ -17,17 +17,43 @@
       const theme = document.querySelector('meta[name="theme-color"]');
       const root = document.documentElement;
       let isNight = nightRoutes.includes(history.state?.portfolioView ?? location.hash);
-      function displayMode(night) {
-        root.classList.toggle("night", night);
-        theme.content = night ? "#161f2a" : "#faf9f5";
+      function displayLight(night) {
+        root.classList.toggle("dark", night);
+        theme.content = night ? "#151f29" : "#fbf9f5";
       }
-      // Navigation stays instant until the optional animation script is ready.
-      let switchLight = displayMode;
-      displayMode(isNight);
+      // Keep the visible print until the other one can be painted, even before motion loads.
+      let syncMotion;
+      async function showStill(night, image) {
+        if (root.classList.contains("dark") === night) return;
+        try {
+          await (image || loadPrint(night)).decode();
+        } catch {
+          return;
+        }
+        if (isNight === night && !root.classList.contains("turning")) {
+          displayLight(night);
+          syncMotion?.();
+        }
+      }
+      let switchLight = showStill;
+      root.classList.toggle("night", isNight);
+      displayLight(isNight);
+
+      // Start the requested print alongside the fonts, before the stylesheet arrives.
+      function loadPrint(night) {
+        const image = new Image();
+        const name = "images/rainier-" + (night ? "night" : "day");
+        const large = matchMedia("(max-width: 850px)").matches ? "-mobile" : "@2x";
+        image.fetchPriority = "high";
+        image.srcset = name + ".webp 1x, " + name + large + ".webp 2x";
+        return image;
+      }
+      loadPrint(isNight);
     </script>
     <link rel="icon" href="images/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="assets/webfonts/sound.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/webfonts/shore.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/webfonts/sound-italic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/portfolio.css" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://nitinjain.me/" />
@@ -55,13 +81,17 @@
           "https://github.com/Ninja91",
           "https://www.linkedin.com/in/nitinajain/",
           "https://medium.com/@nitin_jain",
-          "https://www.twitter.com/anitinjain"
+          "https://x.com/anitinjain"
         ]
       }
     </script>
   </head>
   <body id="day">
     <svg aria-hidden="true" style="display: none">
+      <symbol id="mail" viewBox="0 0 24 24">
+        <rect x="2.5" y="5" width="19" height="14" rx="2" />
+        <path d="m4 7 8 6 8-6" />
+      </symbol>
       <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 18 6M6.5 6H18v11.5" /></symbol>
       <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /></symbol>
       <symbol id="moon" viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.7 14Z" /></symbol>
@@ -72,30 +102,32 @@
         />
       </symbol>
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7" /></symbol>
-      <symbol id="glasses" viewBox="0 0 40 34">
-        <path
-          d="M2 14q9-2 16 0h4q7-2 16 0l-2 8q-1 4-6 4-6 0-7-5l-1-4q-2-2-4 0l-1 4q-1 5-7 5-5 0-6-4ZM2 14l5-6q2-2 5 1m26 5-5-6q-2-2-5 1M7 17l2-1M32 17h1"
-        />
+      <symbol id="band" viewBox="0 0 40 34">
+        <path d="M4 12C4 1 36 1 36 12v10c0 11-32 11-32 0zm0 0c0 10 32 10 32 0M8 17v8m24-8v8" />
+        <path class="detail" d="M12 24h4l2-3 3 6 2-3h5" />
       </symbol>
       <symbol id="sound" viewBox="0 0 40 34">
-        <path d="M2 15v4m4-8v12m4-17v22m4-15v8m4-12v16m4-23v30m4-23v16m4-11v6m4-10v14m4-9v4" />
+        <path d="M2 15v4m4-8v12m4-17v22m4-15v8m4-12v16m8-16v16m4-11v6m4-10v14m4-9v4" />
+        <path class="detail" d="M22 2v30" />
       </symbol>
       <symbol id="chip" viewBox="0 0 40 34">
         <rect x="8.5" y="5.5" width="23" height="23" rx="3" />
         <path
-          d="M15 11.5h10v11H15zM14 2v3m6-3v3m6-3v3M14 29v3m6-3v3m6-3v3M5 11h3m-3 6h3m-3 6h3m24-12h3m-3 6h3m-3 6h3"
+          d="M14 2v3m6-3v3m6-3v3M14 29v3m6-3v3m6-3v3M5 11h3m-3 6h3m-3 6h3m24-12h3m-3 6h3m-3 6h3"
         />
+        <rect class="detail" x="15" y="12" width="10" height="10" rx="1" />
       </symbol>
       <symbol id="road" viewBox="0 0 40 34">
-        <path d="M3 30 16 5m21 25L24 5m-4 0v4m0 5v5m0 6v6M3 8V5h5m24 0h5v3" />
+        <path d="M2 30 17 13m21 17L23 13M20 14v2m0 4v3m0 5v3M2 13h36" />
+        <path class="detail" d="M12 10a8 8 0 0 1 16 0" />
       </symbol>
       <symbol id="receipt" viewBox="0 0 40 34">
-        <path d="M9 31V3l4 3 4-3 4 3 4-3 5 3v25l-4-3-4 3-4-3-4 3-2-2Z M14 12h11m-11 5h11m-11 5h6" />
+        <path d="M9 31V3l4 3 4-3 4 3 4-3 5 3v25l-4-3-4 3-4-3-4 3-2-2Z M14 12h11m-11 5h11" />
+        <path class="detail" d="M14 22h6" />
       </symbol>
-      <symbol id="spark" viewBox="0 0 40 34">
-        <path
-          d="M16 3Q15 17 3 18q12 1 13 14 2-13 14-14Q18 17 16 3Zm15-2Q30 8 24 8q6 1 7 7 1-6 7-7-6 0-7-7Z"
-        />
+      <symbol id="dialog" viewBox="0 0 40 34">
+        <path d="M7 4h20a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4H15l-8 6v-6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4ZM17 26h9l7 5v-5a4 4 0 0 0 4-4v-9" />
+        <path class="detail" stroke-width="3" d="M11 12h.1m6 0h.1m6 0h.1" />
       </symbol>
     </svg>
     <div id="night" class="page">
@@ -113,32 +145,37 @@
         <nav class="modes" aria-label="Portfolio view">
           <a href="#day" aria-current="true" aria-label="Day, work and projects">
             <svg aria-hidden="true"><use href="#sun" /></svg>
-            Day
+            <span>Day</span><span class="destination">Work</span>
           </a>
-          <a href="#night" aria-current="false" aria-label="Night, open questions">
+          <a href="#night" aria-current="false" aria-label="Night, questions I’m exploring">
             <svg aria-hidden="true"><use href="#moon" /></svg>
-            Night
+            <span>Night</span><span class="destination">Questions</span>
           </a>
         </nav>
       </header>
       <main>
+        <span role="status" class="visually-hidden"></span>
         <section id="about" class="intro" aria-label="Introduction">
           <div>
             <h1>Nitin <span>Jain</span></h1>
-            <div aria-live="polite">
+            <div class="biography">
               <p class="by-day bio">
-                I’m a machine learning engineer. I build AI that fits in a pair of glasses or on your wrist.
+                I’m a machine learning engineer at&nbsp;Meta. I&nbsp;led on-device gesture recognition for
+                Meta&nbsp;Neural&nbsp;Band from research to launch.
               </p>
               <p class="by-night bio">
                 I want an AI that learns on my own device overnight and asks me a better question in the
                 morning.
               </p>
             </div>
-            <p class="availability">I’d love to hear what your team is building.</p>
+            <p class="availability">
+              <span class="by-day">Have a project or team in mind? Let’s talk.</span>
+              <span class="by-night">I helped build Meta Neural Band. Let’s talk.</span>
+            </p>
             <div class="actions">
               <a href="mailto:hi@nitinjain.me">
                 <span>Get in touch</span>
-                <svg aria-hidden="true"><use href="#out" /></svg>
+                <svg aria-hidden="true"><use href="#mail" /></svg>
               </a>
               <a id="resume" href="resume.pdf" target="_blank" rel="noopener">
                 Résumé
@@ -166,7 +203,7 @@
                   <path fill="black" d="M846 166h18v3h-18zM831 172h32v1.5h-32zM711 201h53v1.8h-53zM710 208h18v3h-18zM799 220h60v4h-60z"/>
                 </mask>
               </defs>
-              <ellipse cx="800" cy="309" rx="215" ry="136" fill="url(#last-light)" style="opacity:var(--glow)"/>
+              <ellipse class="afterglow" cx="800" cy="309" rx="215" ry="136" fill="url(#last-light)"/>
               <g clip-path="url(#ridge)">
                 <g class="solar">
                   <circle cx="785" cy="175" r="73" fill="#e45126" mask="url(#sun-lines)"/>
@@ -185,7 +222,7 @@
                 <circle cx="809" cy="468" r="4"/><circle cx="883" cy="467" r="2.7"/>
               </g>
             </svg>
-            <span class="passage">
+            <span class="passage" aria-hidden="true">
               <svg viewBox="400 457 90 82" style="fill:currentColor;stroke:none">
                 <g class="hull">
                   <path d="M415 515H475L464 523H426Z M444 517l1-52h1l.5 52Z M423 511.5L442 480l-.5 31.5Z"/>
@@ -195,13 +232,14 @@
                 <path opacity=".23" d="M402 524h26l-7 1-17 .4ZM410 528h15l-4 1Z"/>
               </svg>
             </span>
-            <svg class="flock" viewBox="170 144 190 96">
+            <svg aria-hidden="true" class="flock" viewBox="170 144 190 96">
               <g transform="translate(195 184) scale(.45)" opacity=".61"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
               <g transform="translate(225 211) scale(.68)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
               <g transform="translate(276 182)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
               <g transform="translate(333 177) scale(.56)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
               <g transform="translate(320 209) scale(.45)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
             </svg>
+            <span class="surface" aria-hidden="true"></span>
           </figure>
         </section>
         <section class="by-day" id="archive" aria-label="Portfolio">
@@ -215,38 +253,46 @@
               <svg aria-hidden="true"><use href="#out" /></svg>
             </a>
           </div>
-          <span role="status" class="visually-hidden"></span>
           <div class="list" id="work">
             <h2>Selected work</h2>
             <details>
               <summary>
-                <svg aria-hidden="true" class="pic"><use href="#glasses" /></svg>
-                <span>On-device AI for wearables</span>
-                <span class="org">Meta Reality Labs</span>
+                <svg aria-hidden="true" class="pic"><use href="#band" /></svg>
+                <span>Recognizing gestures at the wrist</span>
+                <span class="org">Meta · 2022–present</span>
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
               <div class="more">
                 <p>
-                  I led the development of gesture models for the Meta Neural Band from research to launch.
-                  To stay within the wristband’s power budget, I experimented with models that use fewer
-                  than eight bits per weight. I also worked on AI for Ray-Ban Meta glasses.
+                  Pinch your fingers and the muscles in your forearm produce a tiny electrical signal.
+                  I led the work to recognize those gestures on the band itself. I designed how we trained
+                  the models, measured their speed on a hardware emulator, and reduced weights to fewer than
+                  eight bits each to save power.
                 </p>
+                <a
+                  href="https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Read Meta’s launch post
+                  <svg aria-hidden="true"><use href="#out" /></svg>
+                </a>
               </div>
             </details>
 
             <details>
               <summary>
                 <svg aria-hidden="true" class="pic"><use href="#sound" /></svg>
-                <span>Alexa follow-ups at twice the throughput</span>
-                <span class="org">Amazon</span>
+                <span>2× throughput for Alexa follow-ups</span>
+                <span class="org">Amazon · 2016–2022</span>
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
               <div class="more">
                 <p>
-                  I helped Alexa use earlier turns in a conversation to understand what someone meant. I also
-                  led the team building a service that predicted which follow-up action might be useful. By
-                  changing when we fetched and cached information, we doubled throughput to more than 200
-                  requests per second.
+                  I led the team that built Alexa’s follow-up suggestions. We doubled throughput to over
+                  200 requests per second by fetching context only when needed and simplifying the rules
+                  for suggesting a follow-up. I also worked on how Alexa interprets a question in light of
+                  earlier turns.
                 </p>
                 <a href="https://patents.google.com/patent/US11527237B1/en" target="_blank" rel="noopener">
                   Read the patent
@@ -258,17 +304,17 @@
             <details>
               <summary>
                 <svg aria-hidden="true" class="pic"><use href="#chip" /></svg>
-                <span>Running PyTorch models on Arm chips</span>
-                <span class="org">Open source</span>
+                <span>Mixed-precision inference on Arm</span>
+                <span class="org">ExecuTorch · Open source</span>
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
               <div class="more">
                 <p>
-                  I worked with Arm on ExecuTorch so more of a model can run on a device’s neural accelerator.
-                  One contribution lets a matrix operation use 16-bit activations with 8-bit weights.
+                  I worked with Arm on ExecuTorch, PyTorch’s runtime for devices. My change lets a
+                  fully connected layer run on the neural accelerator with 16-bit activations and 8-bit weights.
                 </p>
                 <a href="https://github.com/pytorch/executorch/pull/13801" target="_blank" rel="noopener">
-                  See the code on GitHub
+                  ExecuTorch PR #13801
                   <svg aria-hidden="true"><use href="#out" /></svg>
                 </a>
               </div>
@@ -279,7 +325,7 @@
             <details>
               <summary>
                 <svg aria-hidden="true" class="pic"><use href="#road" /></svg>
-                <span>The road to 12 million vehicles</span>
+                <span>Bengaluru’s road to 12 million vehicles</span>
                 <span class="org">Data story</span>
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
@@ -288,9 +334,9 @@
                   How did Bengaluru end up with more than 12 million registered vehicles? I traced the rise of
                   two-wheelers and the changing mix of traffic in an interactive visual history.
                 </p>
-                <a href="projects/bangalore-vehicles/index.html" target="_blank" rel="noopener">
+                <a href="projects/bangalore-vehicles/index.html">
                   Explore the story
-                  <svg aria-hidden="true"><use href="#out" /></svg>
+                  <svg aria-hidden="true"><use href="#arrow" /></svg>
                 </a>
               </div>
             </details>
@@ -304,12 +350,12 @@
               </summary>
               <div class="more">
                 <p>
-                  I built a tool that turns PDF statements into a searchable picture of spending. It spots
-                  recurring subscriptions and lets you ask questions about individual transactions.
+                  I built a tool that reads PDF statements and flags spending patterns. Choose “Try Demo”
+                  to explore sample transactions without uploading a statement.
                 </p>
-                <a href="projects/expense-explorer/index.html" target="_blank" rel="noopener">
+                <a href="projects/expense-explorer/index.html">
                   Open the project
-                  <svg aria-hidden="true"><use href="#out" /></svg>
+                  <svg aria-hidden="true"><use href="#arrow" /></svg>
                 </a>
                 <a href="https://github.com/Ninja91/ExpenseExplorer" target="_blank" rel="noopener">
                   Source code
@@ -320,7 +366,7 @@
 
             <details>
               <summary>
-                <svg aria-hidden="true" class="pic"><use href="#spark" /></svg>
+                <svg aria-hidden="true" class="pic"><use href="#dialog" /></svg>
                 <span>Muse in the Wild</span>
                 <span class="org">Personal AI</span>
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
@@ -330,7 +376,7 @@
                   I collected twelve examples of how people use a personal AI agent, with walkthroughs and
                   prompts you can try.
                 </p>
-                <a href="projects/muse-in-the-wild/index.html" target="_blank" rel="noopener">
+                <a href="https://muse.ai/s/muse-in-the-wild-rxi6sexixhxl8xjr" target="_blank" rel="noopener">
                   View the collection
                   <svg aria-hidden="true"><use href="#out" /></svg>
                 </a>
@@ -415,7 +461,7 @@
       <footer id="contact">
         <a href="mailto:hi@nitinjain.me">
           hi@nitinjain.me
-          <svg aria-hidden="true"><use href="#out" /></svg>
+          <svg aria-hidden="true"><use href="#mail" /></svg>
         </a>
         <nav id="socials" class="links" aria-label="Profiles">
           <a href="https://github.com/Ninja91" target="_blank" rel="noopener">
@@ -426,8 +472,8 @@
             LinkedIn
             <svg aria-hidden="true"><use href="#out" /></svg>
           </a>
-          <a href="https://www.twitter.com/anitinjain" target="_blank" rel="noopener">
-            Twitter
+          <a href="https://x.com/anitinjain" target="_blank" rel="noopener">
+            X
             <svg aria-hidden="true"><use href="#out" /></svg>
           </a>
         </nav>
@@ -438,11 +484,9 @@
       const projects = document.querySelector("#projects");
       const piano = document.querySelector("#piano");
       const announcement = document.querySelector('[role="status"]');
-      const dayLink = document.querySelector('.modes a[href="#day"]');
       const workLink = document.querySelector('.tabs a[href="#work"]');
 
       let archive = "#work";
-      let pendingFocus = null;
       function showSection(hash) {
         // The same contact and résumé anchors can be reached from either view.
         if (sharedRoutes.includes(hash)) {
@@ -452,10 +496,10 @@
           }
           hash = history.state.portfolioView;
         }
-        pendingFocus = null;
         isNight = nightRoutes.includes(hash);
+        root.classList.toggle("night", isNight);
         switchLight(isNight);
-        // Remember the last archive selection while reading the night pages.
+        // Back and Forward restore the archive from the URL.
         if (!isNight) archive = hash === "#projects" ? "#projects" : "#work";
         work.hidden = archive !== "#work";
         projects.hidden = archive !== "#projects";
@@ -463,9 +507,9 @@
         for (const link of document.querySelectorAll(".modes a, .tabs a")) {
           link.setAttribute("aria-current", String(link.hash === mode || link.hash === archive));
         }
-        if (hash === "#work" || hash === "#projects") {
-          announcement.textContent = document.querySelector('.tabs [aria-current="true"]').textContent.trim() + " shown";
-        }
+        const heading = isNight ? "#ideas h2" : ".tabs [aria-current=true]";
+        const title = document.querySelector(heading).textContent.trim();
+        if (announcement.textContent !== title) announcement.textContent = title;
         if (hash === "#piano") piano.open = true;
       }
 
@@ -473,10 +517,6 @@
       showSection(location.hash);
 
       function focusSection(target) {
-        if (root.classList.contains("turning") && !target.getClientRects().length) {
-          pendingFocus = target;
-          return;
-        }
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: "nearest" });
       }
@@ -484,6 +524,16 @@
       window.addEventListener("hashchange", (event) => {
         const previous = new URL(event.oldURL).hash;
         showSection(location.hash);
+        if (history.state?.returnMode === previous) {
+          focusSection(document.querySelector('.modes a[href="' + previous + '"]'));
+          return;
+        }
+        if (history.state?.focusSummary) {
+          const first = (isNight ? piano : work).querySelector("summary");
+          const short = first.getBoundingClientRect().bottom + scrollY > innerHeight;
+          focusSection(short ? first : document.querySelector(".modes [aria-current=true]"));
+          return;
+        }
         if (document.activeElement.closest(".modes")) return;
         if (previous === "#piano" && !isNight) {
           focusSection(document.querySelector('a[href="#piano"]'));
@@ -496,11 +546,25 @@
         link.addEventListener("click", (event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          const hash = link === dayLink && archive === "#projects" ? archive : link.hash;
-          if (hash !== location.hash) history.pushState(null, "", hash);
+          const hash = link.hash;
+          if (hash !== location.hash) {
+            if (!event.detail && link.matches(".modes a") && document.activeElement === link) {
+              history.replaceState({ ...history.state, returnMode: hash }, "");
+            }
+            history.pushState(null, "", hash);
+          }
           showSection(hash);
           if (link.classList.contains("tease")) {
             focusSection(hash === "#piano" ? piano.querySelector("summary") : workLink);
+          } else if (link.closest(".modes") && !document.activeElement.closest("figure")) {
+            const first = (isNight ? piano : work).querySelector("summary");
+            if (first.getBoundingClientRect().bottom <= innerHeight) return;
+            if (event.detail) first.scrollIntoView({ block: "nearest" });
+            else {
+              // Keyboard focus should travel with a destination below the fold.
+              history.replaceState({ focusSummary: true }, "");
+              focusSection(first);
+            }
           }
         });
       }
@@ -525,12 +589,23 @@
         script.src = "assets/js/rainier.js";
         document.head.append(script);
       }
-      window.addEventListener("load", () => (window.requestIdleCallback || setTimeout)(loadScene), { once: true });
+      function whenIdle(callback) {
+        if (window.requestIdleCallback) requestIdleCallback(callback, { timeout: 1500 });
+        else setTimeout(callback, 0);
+      }
+      // A stalled font should not block the controls indefinitely.
+      function queueScene() {
+        clearTimeout(sceneDeadline);
+        window.removeEventListener("load", queueScene);
+        whenIdle(loadScene);
+      }
+      const sceneDeadline = setTimeout(queueScene, 2500);
+      window.addEventListener("load", queueScene);
 
       if (location.hostname === "nitinjain.me")
         window.addEventListener(
           "load",
-          () => {
+          () => whenIdle(() => {
             const id = "G-0BB3LXHYCM";
             window.dataLayer = window.dataLayer || [];
             function gtag() {
@@ -543,7 +618,7 @@
             tag.fetchPriority = "low";
             tag.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
             document.head.append(tag);
-          },
+          }),
           { once: true },
         );
     </script>

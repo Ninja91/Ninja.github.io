@@ -1,4 +1,5 @@
-/* Sound and Shore are local subsets of STIX and Lato. */
+/* Rainier in two woodblock prints. STIX titles and Lato text share a page
+   with the landscape. Small vermilion details echo the sun across the work. */
 @font-face {
   font-family: Sound;
   src: url("../webfonts/sound.woff2") format("woff2");
@@ -18,25 +19,6 @@
 :root {
   --serif: Sound, Georgia, serif;
   --sans: Shore, Arial, sans-serif;
-  --mix: 0%;
-  --shade: 0;
-  --heat: 0%;
-  --glow: 0;
-  --glint: 0;
-  --dusk: #f69462;
-  --sun: 0%;
-  --moon: 32%;
-  --flock: 1;
-  --copy-fade: 1;
-  --gold: 0%;
-}
-:root.night {
-  --mix: 100%;
-  --shade: 1;
-  --sun: 32%;
-  --moon: 0%;
-  --flock: 0;
-  --gold: 100%;
 }
 * {
   box-sizing: border-box;
@@ -57,9 +39,8 @@ body {
   text-rendering: optimizeLegibility;
 }
 [hidden],
-html:not(.night) .bio.by-night,
-html:not(.night) .enhanced .by-night,
-.night .by-day {
+html:not(.night) .enhanced main > .by-night,
+.night main > .by-day {
   display: none !important;
 }
 .visually-hidden,
@@ -93,19 +74,60 @@ body {
   --quiet: #616764;
   --line: #2428222b;
   --signal: #b33e1a;
+  position: relative;
+  min-height: 100vh;
   background: var(--paper);
   color: var(--ink);
-  --sky: color-mix(in srgb, #fbf9f5, #151f29 var(--mix));
-  --paper: color-mix(in srgb, var(--sky), var(--dusk) var(--heat));
-  --light: color-mix(in srgb, #e45126, #ffdc9d var(--gold));
+  --paper: #fbf9f5;
+  --light: #e45126;
 }
-.night body {
+.dark body {
+  --paper: #151f29;
+  --light: #ffdc9d;
   --ink: #fff8eb;
   --copy: #d7dfe5;
   --quiet: #acb9c4;
   --line: #e0ecff35;
   --signal: #ffdc9d;
   color-scheme: dark;
+}
+/* Crossfade two sheets of paper without repainting the text each frame. */
+.turning body,
+figure {
+  background: #fbf9f5;
+}
+.turning body {
+  --ink: currentColor;
+  --copy: currentColor;
+  --quiet: currentColor;
+  --signal: currentColor;
+  --light: currentColor;
+  --line: color-mix(in srgb, currentColor 20%, transparent);
+}
+.turning :is(a, summary, .pic, .plus) {
+  transition: none;
+}
+.turning body::before,
+.turning body::after,
+figure::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+}
+body::before,
+figure::before {
+  background: #151f29;
+}
+body::after,
+figure::after {
+  background: #fa865a;
+}
+.dark body::before,
+.dark figure::before {
+  opacity: 1;
 }
 #resume {
   scroll-margin-top: min(26rem, 55vh);
@@ -162,8 +184,11 @@ summary:focus-visible {
 a svg {
   transition: transform 0.18s ease-out;
 }
-a:not([href^="#"]):hover svg {
+a[target="_blank"]:hover svg {
   transform: translate(2px, -2px);
+}
+a[href^="projects/"]:hover svg {
+  transform: translateX(3px);
 }
 header,
 .mast,
@@ -232,6 +257,10 @@ time {
 .modes a:hover svg {
   color: var(--light);
 }
+.destination::before {
+  content: "·";
+  margin-right: 8px;
+}
 .modes a:hover {
   color: var(--signal);
 }
@@ -248,7 +277,7 @@ time {
   display: grid;
   grid-template-columns: 46% 54%;
   align-items: center;
-  margin: clamp(28px, 4vw, 44px) 0 clamp(28px, 4.4vw, 52px);
+  margin: clamp(24px, 3.5vw, 38px) 0 clamp(24px, 3.5vw, 40px);
 }
 h1 {
   font: 400 clamp(60px, 9.3vw, 108px)/0.98 var(--serif);
@@ -269,7 +298,7 @@ h1 {
   letter-spacing: -0.012em;
 }
 .availability {
-  margin-top: 20px;
+  margin-top: 16px;
   color: var(--copy);
 }
 .actions {
@@ -285,39 +314,42 @@ h1 {
 .actions a:first-child:hover {
   color: var(--ink);
 }
-body.enhanced .intro [aria-live] {
+/* Reserve room for either biography to keep the scene still during navigation. */
+.biography,
+.availability {
   display: grid;
   align-items: center;
 }
-body.enhanced .intro .bio {
-  display: block !important;
-  grid-area: 1/1;
+.biography > *,
+.availability > * {
+  grid-area: 1 / 1;
 }
-html:not(.night) .intro .bio.by-night,
-.night .intro .bio.by-day {
+html:not(.night) .intro .by-night,
+.night .intro .by-day {
   visibility: hidden;
 }
-.intro .bio,
-.by-day#archive,
-#ideas {
-  opacity: var(--copy-fade);
-}
-h1 span {
-  opacity: calc(0.35 + var(--copy-fade) * 0.65);
-}
-.intro .availability,
-.actions,
-.location,
-.modes,
-.links {
-  opacity: calc(0.68 + var(--copy-fade) * 0.32);
+@media (prefers-reduced-motion: no-preference) {
+  .enhanced .bio,
+  .enhanced #archive,
+  .enhanced #ideas {
+    transition: opacity 0.18s ease-out;
+  }
+  @starting-style {
+    .enhanced .bio,
+    .enhanced #archive,
+    .enhanced #ideas {
+      opacity: 0.85;
+    }
+  }
 }
 figure {
   display: block;
   width: 105%;
   aspect-ratio: 1152 / 734;
-  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-  background: var(--sky);
+  mask-image:
+    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent),
+    linear-gradient(to bottom, transparent, #000 5%, #000 97%, transparent);
+  mask-composite: intersect;
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -342,25 +374,34 @@ figure::after,
   mask-image: radial-gradient(circle farthest-corner at 68.14% 23.84%, transparent 7.85%, black 8.3%);
 }
 /* Only fetch the other print when a visitor switches the light. */
-html:not(.night, .turning) .starlight,
-html.night:not(.turning) .daylight {
+html:not(.dark, .turning) .starlight,
+html.dark:not(.turning) .daylight {
   display: none;
 }
 .daylight,
 .surface {
-  background-image: url("../../images/rainier-day.webp");
-  background-image: image-set(
-    url("../../images/rainier-day.webp") 1x,
-    url("../../images/rainier-day@2x.webp") 2x
-  );
+  --print: url("../../images/rainier-day.webp");
+  --retina: url("../../images/rainier-day@2x.webp");
 }
 .starlight,
-.night .surface {
-  background-image: url("../../images/rainier-night.webp");
-  background-image: image-set(
-    url("../../images/rainier-night.webp") 1x,
-    url("../../images/rainier-night@2x.webp") 2x
-  );
+.dark .surface {
+  --print: url("../../images/rainier-night.webp");
+  --retina: url("../../images/rainier-night@2x.webp");
+}
+@media (max-width: 850px) {
+  .daylight,
+  .surface {
+    --retina: url("../../images/rainier-day-mobile.webp");
+  }
+  .starlight,
+  .dark .surface {
+    --retina: url("../../images/rainier-night-mobile.webp");
+  }
+}
+.plate,
+.surface {
+  background-image: var(--print);
+  background-image: image-set(var(--print) 1x, var(--retina) 2x);
 }
 .surface {
   opacity: 0;
@@ -372,7 +413,7 @@ html.night:not(.turning) .daylight {
   mask-composite: intersect;
 }
 .starlight {
-  opacity: var(--shade);
+  opacity: 0;
 }
 .plate::after {
   content: "";
@@ -382,35 +423,35 @@ html.night:not(.turning) .daylight {
   transform: translateX(17%);
   mask-image: radial-gradient(ellipse 8.4% 15% at 51% 78%, black 48%, transparent 100%);
   clip-path: inset(65% 0 0);
-  opacity: var(--glint);
+  opacity: 0;
 }
 figure::after {
   content: "";
-  background: var(--dusk);
-  opacity: var(--heat);
+  opacity: 0;
   z-index: 1;
 }
 .skyline {
   fill: none;
   stroke: none;
 }
-.solar {
-  transform: translateY(var(--sun));
+/* Static endpoints also work while the motion script loads. */
+.dark .solar,
+html:not(.dark) .lunar {
+  transform: translateY(32%);
 }
-.lunar {
-  transform: translateY(var(--moon));
+.afterglow,
+.stars,
+.lamps,
+.lamps circle {
+  opacity: 0;
 }
-.stars {
-  opacity: var(--shade);
+.dark .starlight,
+.dark .stars,
+.dark .lamps {
+  opacity: 1;
 }
 .stars circle {
   opacity: 0.1;
-}
-.lamps {
-  opacity: var(--shade);
-}
-.lamps circle {
-  opacity: 0;
 }
 .passage,
 .flock {
@@ -423,32 +464,97 @@ figure::after {
   top: 62.26%;
   width: 7.8125%;
   height: 11.172%;
-  color: color-mix(in srgb, #293639, #849aaa var(--mix));
+  color: #293639;
   z-index: 2;
 }
 .passage svg {
   width: 100%;
   height: 100%;
 }
-button:enabled .passage::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(44px, 100%);
-  height: max(44px, 100%);
-  transform: translate(-50%, -50%);
+.dark .passage {
+  color: #849aaa;
 }
-figure button:focus-visible:has(.passage)::after {
+figure button {
+  position: absolute;
+  appearance: none;
+  background: none;
+  border: 0;
+  color: var(--quiet);
+  padding: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+.sky-switch {
+  left: 68.1%;
+  top: 23.8%;
+  width: max(14%, 44px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  outline-offset: 3px;
+}
+.motion-toggle {
+  width: 44px;
+  height: 44px;
+  bottom: 4px;
+  right: 6%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  outline-offset: -4px;
+  background: radial-gradient(circle closest-side, var(--paper) 64%, var(--line) 65% 69%, transparent 71%);
+}
+.turning .motion-toggle {
+  --paper: transparent;
+}
+@media (hover: hover) {
+  .sky-switch::before {
+    content: "";
+    position: absolute;
+    inset: -33%;
+    background: radial-gradient(closest-side, var(--light), transparent);
+    opacity: 0;
+    transition: opacity 0.35s ease-out;
+  }
+  html:not(.turning) .sky-switch:hover::before {
+    opacity: 0.25;
+  }
+}
+.motion-toggle:disabled {
+  display: none;
+}
+.motion-toggle::before {
+  content: "";
+  width: 6px;
+  height: 12px;
+  border-inline: 2px solid;
+}
+.motion-toggle.paused::before {
+  width: 0;
+  height: 0;
+  border: solid transparent;
+  border-width: 6px 0 6px 9px;
+  border-left-color: currentColor;
+}
+figure button:hover {
+  color: var(--signal);
+}
+figure button:focus-visible::after {
   content: attr(aria-label);
   position: absolute;
-  left: 50%;
-  bottom: 3%;
-  transform: translateX(-50%);
-  background: var(--paper);
-  color: var(--ink);
+  right: 0;
+  bottom: 90%;
+  width: max-content;
+  background: #151f29;
+  color: #fff8eb;
   padding: 2px 6px;
   font: 14px/1.5 var(--sans);
+}
+.sky-switch:focus-visible::after {
+  bottom: auto;
+  top: 105%;
+  right: 50%;
+  transform: translateX(50%);
 }
 .flock {
   left: 14.757%;
@@ -460,10 +566,9 @@ figure button:focus-visible:has(.passage)::after {
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
-  opacity: var(--flock);
 }
-.night .flock {
-  visibility: hidden;
+.dark .flock {
+  opacity: 0;
 }
 .intro figure button:focus-visible {
   outline: 2px solid var(--signal);
@@ -512,17 +617,22 @@ details {
 }
 summary {
   list-style: none;
+  scroll-margin-block: 8px;
   display: grid;
   grid-template-columns: 40px 1fr auto 20px;
   align-items: center;
   gap: clamp(12px, 2vw, 28px);
-  min-height: clamp(68px, 6.4vw, 80px);
+  min-height: clamp(68px, 6vw, 76px);
   padding: 12px 0;
   letter-spacing: -0.014em;
   font-size: clamp(16px, 1.75vw, 20px);
+  text-wrap: pretty;
 }
 summary::-webkit-details-marker {
   display: none;
+}
+.detail {
+  stroke: var(--signal);
 }
 .pic {
   width: 36px;
@@ -540,12 +650,28 @@ summary::-webkit-details-marker {
   stroke-width: 1.5;
   color: var(--quiet);
 }
-.plus use {
-  transform-origin: center;
-  transition: transform 0.24s;
+.plus,
+.pic {
+  transition:
+    color 0.18s,
+    transform 0.22s ease-out;
 }
-details[open] .plus use {
+details[open] .plus {
   transform: rotate(45deg);
+  color: var(--signal);
+}
+@supports (interpolate-size: allow-keywords) {
+  details::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.22s ease-out,
+      content-visibility 0.22s allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
 }
 details[open] summary,
 summary:hover .plus,
@@ -573,7 +699,7 @@ summary:hover .pic {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 12px 24px;
-  margin: clamp(32px, 5vw, 64px) 0;
+  margin: clamp(32px, 4vw, 48px) 0;
   align-items: center;
 }
 .tease .label {
@@ -616,6 +742,10 @@ footer > a {
   font-size: clamp(14px, 1.42vw, 16px);
   color: var(--quiet);
 }
+.links a:last-child {
+  min-width: 44px;
+  justify-content: center;
+}
 .links a:hover,
 footer > a:hover {
   color: var(--signal);
@@ -643,7 +773,11 @@ footer > a:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
+  }
   *,
+  *::before,
   *::after {
     transition: none !important;
   }
@@ -662,6 +796,12 @@ footer > a:hover {
     gap: 16px;
   }
 }
+@media (max-width: 600px) {
+  .modes a > span:first-of-type,
+  .destination::before {
+    display: none;
+  }
+}
 @media (max-width: 640px) {
   .page {
     width: 89%;
@@ -671,7 +811,7 @@ footer > a:hover {
     display: flex;
     align-items: stretch;
     flex-direction: column;
-    margin: 32px 0 20px;
+    margin: 30px 0 16px;
   }
   .bio {
     font-size: 17px;
@@ -715,7 +855,7 @@ footer > a:hover {
   }
   summary {
     grid-template-columns: 32px 1fr 20px;
-    gap: 2px 12px;
+    gap: 3px 12px;
     line-height: 1.35;
     padding: 16px 0;
   }
@@ -752,7 +892,7 @@ footer > a:hover {
     display: block;
   }
   .links {
-    gap: 20px;
+    gap: 22px;
     flex-wrap: wrap;
   }
   .tabs {
@@ -760,6 +900,10 @@ footer > a:hover {
   }
 }
 @media (max-width: 369px) {
+  .availability {
+    font-size: 14px;
+    text-wrap: balance;
+  }
   .location {
     font-size: 13px;
   }
@@ -786,10 +930,7 @@ footer > a:hover {
     gap: 8px;
   }
   .links {
-    gap: 12px;
-  }
-  .availability {
-    font-size: 14px;
+    gap: 16px;
   }
 }
 @media (max-width: 306px) {
