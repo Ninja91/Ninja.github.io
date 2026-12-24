@@ -1,23 +1,26 @@
 (() => {
+  // Keep instant navigation and the static print if native motion is unavailable.
+  if (
+    !window.IntersectionObserver ||
+    !window.KeyframeEffect ||
+    !("pseudoElement" in KeyframeEffect.prototype)
+  )
+    return;
   const scene = document.querySelector(".intro figure");
   const modes = document.querySelector(".modes");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   scene.removeAttribute("aria-hidden");
   scene.setAttribute("aria-label", "Mount Rainier");
 
-  function control(position) {
+  function control(name) {
     const button = document.createElement("button");
     button.type = "button";
-    button.style.cssText =
-      "position:absolute;appearance:none;background:none;color:inherit;border:0;padding:0;cursor:pointer;outline-offset:3px;" +
-      position;
+    button.className = name;
     scene.append(button);
     return button;
   }
 
-  const sky = control(
-    "left:68.1%;top:23.8%;width:max(14%,44px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%",
-  );
+  const sky = control("sky-switch");
   sky.onclick = () => modes.querySelector(isNight ? '[href="#day"]' : '[href="#night"]').click();
   const passage = scene.querySelector(".passage");
   const flock = scene.querySelector(".flock");
@@ -70,26 +73,28 @@
     // Short wingbeats separated by long glides. Bend the joints, keep the torso fixed.
     const rest = 'path("M-17 -8 L-6 -7 L0 0 L8 -9 L16 -9")';
     const stroke = 'path("M-17 2 L-6 -3 L0 0 L8 -4 L16 1")';
-    loop(
-      wing,
+    // No path interpolation during the long glide between wingbeats.
+    const beat = wing.animate(
       [
         { d: rest, transform: "translateY(0)" },
-        { d: stroke, offset: 0.026, transform: "translateY(-1px)" },
-        { d: rest, offset: 0.055, transform: "translateY(-2px)" },
-        { d: rest, offset: 0.46, transform: "translateY(-3px)" },
+        { d: stroke, transform: "translateY(-1px)" },
         { d: rest, transform: "translateY(0)" },
       ],
-      15 + i * 2.1,
-      [5100, 2500, 7200, 800, 9200][i],
+      { duration: 830 + i * 110, delay: [5100, 2500, 7200, 800, 9200][i], easing: "ease-in-out" },
     );
+    beat.pause();
+    beat.onfinish = () => {
+      if (beat.playState !== "finished") return;
+      beat.effect.updateTiming({ delay: 14200 + i * 2000 });
+      beat.play();
+    };
+    motion.push(beat);
   });
 
-  // The stationary button keeps keyboard focus in view while the sail moves.
-  const hold = control("inset:0;pointer-events:none;outline-offset:-6px;z-index:2");
-  hold.append(passage);
+  const hold = control("motion-toggle");
   hold.onclick = () => {
     paused = !paused;
-    sync();
+    updateMotion();
   };
 
   // The original stars are already inked. Individually veil just eight of them.
@@ -107,100 +112,207 @@
     );
   });
   // The glint borrows the original brushstrokes from the lake.
-  const water = document.createElement("span");
-  water.className = "surface";
-  water.setAttribute("aria-hidden", "true");
-  scene.append(water);
+  const water = scene.querySelector(".surface");
 
   let shine;
   function sync() {
     shine?.cancel();
     sky.setAttribute("aria-label", isNight ? "Switch to Day" : "Switch to Night");
     hold.setAttribute("aria-label", paused ? "Resume animation" : "Pause animation");
+    hold.classList.toggle("paused", paused);
+    sky.title = sky.getAttribute("aria-label");
+    hold.title = hold.getAttribute("aria-label");
     hold.disabled = reduced.matches;
-    passage.style.pointerEvents = reduced.matches ? "none" : "auto";
     const play = inView && !document.hidden && !reduced.matches && !paused;
-    const dark = root.classList.contains("night");
+    const dark = root.classList.contains("dark");
     for (const animation of motion) {
       if (reduced.matches) animation.currentTime = 0;
       const layer = animation.effect.target;
-      const visible = layer.closest(".stars") ? dark : !layer.closest(".flock") || !dark;
+      const visible = tracks.length || (layer.closest(".stars") ? dark : !layer.closest(".flock") || !dark);
       if (play && visible) animation.play();
       else animation.pause();
     }
   }
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
-    sync();
+    updateMotion();
   }).observe(scene);
-  // One clock runs forward or backward, even if the visitor switches mid-sunset.
-  const lamps = document.querySelectorAll(".lamps circle");
-  let phase = +isNight;
-  let frame = 0,
-    last = 0;
-  const smooth = (a, b, t) => {
-    const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
-    return x * x * (3 - 2 * x);
-  };
-  const percent = (v) => (100 * v).toFixed(3) + "%";
-  function illuminate(t) {
-    const style = root.style;
-    const dark = t >= 0.5;
-    const cross = smooth(0.14, 0.86, t);
-    const light = smooth(0.08, 0.37, t) * (1 - smooth(0.37, 0.7, t));
-    const blush = smooth(0.32, 0.55, t);
-    style.setProperty("--mix", percent(cross));
-    style.setProperty("--shade", cross);
-    style.setProperty(
-      "--dusk",
-      "rgb(" + (244 - 78 * blush) + " " + (152 - 65 * blush) + " " + (92 + 47 * blush) + ")",
-    );
-    style.setProperty("--heat", percent(light * 0.26));
-    style.setProperty("--glow", light * 0.86);
-    style.setProperty("--sun", percent(0.32 * smooth(0, 0.56, t)));
-    style.setProperty("--moon", percent(0.32 * (1 - smooth(0.4, 1, t))));
-    style.setProperty("--gold", percent(smooth(0.49, 0.68, t)));
-    style.setProperty("--flock", 1 - smooth(0.12, 0.43, t));
-    style.setProperty("--glint", smooth(0.09, 0.47, t) * (1 - smooth(0.6, 0.98, t)));
-    style.setProperty("--copy-fade", smooth(0, 0.095, Math.abs(t - 0.5)));
-    lamps.forEach((lamp, i) => {
-      const delay = 0.5 + [2, 5, 0, 4, 1, 3][i] * 0.05;
-      lamp.style.opacity = 1 - smooth(delay, delay + 0.145, t);
+
+  // All layers share a timeline so a second click can reverse it in place.
+  const duration = 2400;
+  const tracks = [];
+  let nextPrint;
+  let waitingForPrint = false;
+
+  // Start the other print on interaction, never on initial load or data saver.
+  function prepare(event) {
+    if (event.currentTarget.getAttribute("aria-current") === "true" || navigator.connection?.saveData) return;
+    // During a stalled switch, the opposite view is already on the paper.
+    if (isNight !== root.classList.contains("dark")) return;
+    if (!tracks.length && !nextPrint) nextPrint = loadPrint(!isNight);
+  }
+  for (const target of [sky, ...document.querySelectorAll(".modes a, .tease")]) {
+    target.addEventListener("pointerenter", prepare);
+    target.addEventListener("focus", prepare);
+  }
+
+  function track(node, frames, pseudoElement) {
+    // Hold endpoints outside each layer’s active interval, including in reverse.
+    const first = frames[0],
+      last = frames[frames.length - 1];
+    const keyframes = [{ ...first, offset: 0 }, ...frames, { ...last, offset: 1 }];
+    const animation = node.animate(keyframes, { duration, fill: "both", pseudoElement });
+    tracks.push(animation);
+  }
+
+  function buildScene() {
+    const light = [
+      { opacity: 0, offset: 0.19, easing: "cubic-bezier(.6,0,.4,1)" },
+      { opacity: 1, offset: 0.81 },
+    ];
+    const blush = [
+      { opacity: 0, offset: 0.08, easing: "ease-in-out" },
+      { opacity: 0.15, offset: 0.35, easing: "ease-in-out" },
+      { opacity: 0, offset: 0.66 },
+    ];
+    const reflection = [
+      { opacity: 0, offset: 0.09, easing: "ease-in-out" },
+      { opacity: 1, offset: 0.47 },
+      { opacity: 1, offset: 0.6, easing: "ease-in-out" },
+      { opacity: 0, offset: 0.98 },
+    ];
+    track(document.body, light, "::before");
+    // Darken secondary text and red ink as dusk falls. Only the contrast
+    // crossover needs pure black or white, for less than a tenth of a second.
+    const ink = [
+      // Time, text, secondary text, accents.
+      [0, "#212626", "#616764", "#b33e1a"],
+      [0.3, "#212626", "#474e4c", "#902f13"],
+      [0.4, "#181d1e", "#313535", "#702407"],
+      [0.46, "#0c1010", "#202121", "#481603"],
+      [0.49, "#000", "#101010", "#260902"],
+      [0.51, "#000", "#000", "#000"],
+      [0.528, "#fff", "#fff", "#fff"],
+      [0.54, "#fff", "#f3f2ef", "#fff1e4"],
+      [0.56, "#fff8eb", "#d7dfe5", "#ffdc9d"],
+      [0.6, "#fff8eb", "#acb9c4", "#ffdc9d"],
+    ];
+    const colors = (column) => ink.map((row) => ({ offset: row[0], color: row[column], easing: "step-end" }));
+    track(document.body, colors(1));
+    const secondary = colors(2);
+    const accents = colors(3);
+    document
+      .querySelectorAll("time, .org, .navlink, footer, .plus")
+      .forEach((node) => track(node, secondary));
+    document
+      .querySelectorAll(".actions a:first-child, .number, .label")
+      .forEach((node) => track(node, accents));
+    track(document.querySelector(".mark circle"), [
+      { fill: "#e45126", offset: 0.46 },
+      { fill: "#ffdc9d", offset: 0.68 },
+    ]);
+    track(passage, [
+      { color: "#293639", offset: 0.4 },
+      { color: "#849aaa", offset: 0.7 },
+    ]);
+    track(scene, light, "::before");
+    track(document.body, blush, "::after");
+    track(scene, blush, "::after");
+    scene.querySelectorAll(".starlight,.stars,.lamps").forEach((el) => track(el, light));
+    scene.querySelectorAll(".plate").forEach((el) => track(el, reflection, "::after"));
+    track(scene.querySelector(".afterglow"), [
+      { opacity: 0, offset: 0.08 },
+      { opacity: 0.86, offset: 0.37 },
+      { opacity: 0, offset: 0.7 },
+    ]);
+    track(scene.querySelector(".solar"), [
+      { transform: "translateY(0)", offset: 0, easing: "ease-in-out" },
+      { transform: "translateY(32%)", offset: 0.56 },
+    ]);
+    track(scene.querySelector(".lunar"), [
+      { transform: "translateY(32%)", offset: 0.4, easing: "ease-in-out" },
+      { transform: "translateY(0)", offset: 1 },
+    ]);
+    track(flock, [
+      { opacity: 1, offset: 0.12, easing: "ease-in-out" },
+      { opacity: 0, offset: 0.43 },
+    ]);
+    scene.querySelectorAll(".lamps circle").forEach((lamp, i) => {
+      const offset = 0.5 + [2, 5, 0, 4, 1, 3][i] * 0.05;
+      track(lamp, [
+        { opacity: 1, offset },
+        { opacity: 0, offset: offset + 0.145 },
+      ]);
     });
-    if (dark !== root.classList.contains("night")) {
-      displayMode(dark);
-      sync();
-      if (pendingFocus) focusSection(pendingFocus);
-      pendingFocus = null;
-    }
   }
-  function tick(now) {
-    const end = +isNight;
-    const step = Math.max(0, now - last) / 2400;
-    last = now;
-    phase = end ? Math.min(1, phase + step) : Math.max(0, phase - step);
-    illuminate(phase);
-    frame = phase === end ? 0 : requestAnimationFrame(tick);
-    if (!frame) root.classList.remove("turning");
-  }
-  function transition(dark) {
+
+  function clearScene() {
+    waitingForPrint = false;
+    nextPrint = null;
+    for (const animation of tracks) animation.cancel();
+    tracks.length = 0;
+    root.classList.remove("turning");
     sync();
-    if (frame) cancelAnimationFrame(frame);
-    if (reduced.matches || document.hidden || phase === +dark) {
-      frame = 0;
-      phase = +dark;
-      illuminate(phase);
-      root.classList.remove("turning");
-      return;
+  }
+
+  function settle() {
+    displayLight(isNight);
+    clearScene();
+  }
+
+  function stopMotion() {
+    showStill(isNight, nextPrint);
+    clearScene();
+  }
+
+  async function prepareFade(image, dark) {
+    // Start the sun immediately. A slow image can hold the fade, never the text.
+    const first = tracks[0];
+    const holdFade = setTimeout(() => {
+      if (tracks[0] !== first) return;
+      waitingForPrint = true;
+      if (isNight === dark) tracks.forEach((a) => a.pause());
+    }, 400);
+    const fallback = setTimeout(() => {
+      if (tracks[0] === first) stopMotion();
+    }, 3000);
+    try {
+      await image.decode();
+      if (tracks[0] !== first) return;
+      waitingForPrint = false;
+      if (first.playState === "paused") tracks.forEach((a) => a.play());
+    } catch {
+      if (tracks[0] === first) clearScene();
+    } finally {
+      clearTimeout(holdFade);
+      clearTimeout(fallback);
     }
-    root.classList.add("turning");
-    last = performance.now();
-    frame = requestAnimationFrame(tick);
+  }
+
+  function transition(dark) {
+    if (reduced.matches || paused || document.hidden) return stopMotion();
+    if (!tracks.length) {
+      if (dark === root.classList.contains("dark")) return sync();
+      nextPrint ||= loadPrint(dark);
+      root.classList.add("turning");
+      buildScene();
+      for (const animation of tracks) animation.currentTime = dark ? 0 : duration;
+      tracks[0].onfinish = settle;
+      prepareFade(nextPrint, dark);
+    }
+    sync();
+    if (tracks[0].currentTime === (dark ? duration : 0)) return settle();
+    for (const animation of tracks) {
+      animation.playbackRate = dark ? 1 : -1;
+      if (waitingForPrint && dark !== root.classList.contains("dark")) animation.pause();
+      else animation.play();
+    }
   }
   switchLight = transition;
+  syncMotion = sync;
 
   function updateMotion() {
-    if (frame && (reduced.matches || document.hidden)) transition(isNight);
+    if (tracks.length && (reduced.matches || paused || document.hidden)) stopMotion();
     else sync();
   }
   document.addEventListener("visibilitychange", updateMotion);
@@ -208,7 +320,7 @@
   sync();
 
   function shimmer(event) {
-    if (!inView || paused || reduced.matches || frame || event.target !== scene) return;
+    if (!inView || paused || reduced.matches || tracks.length || event.target !== scene) return;
     const bounds = scene.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width;
     const y = (event.clientY - bounds.top) / bounds.height;
@@ -219,7 +331,9 @@
     const current = getComputedStyle(water);
     const start = { opacity: current.opacity, transform: current.transform, easing: "ease-in-out" };
     shine?.cancel();
-    water.style.filter = isNight ? "brightness(1.8) saturate(1.16)" : "brightness(1.29) saturate(1.3)";
+    water.style.filter = root.classList.contains("dark")
+      ? "brightness(1.8) saturate(1.16)"
+      : "brightness(1.29) saturate(1.3)";
     shine = water.animate(
       [
         start,

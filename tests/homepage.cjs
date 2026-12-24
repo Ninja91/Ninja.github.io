@@ -1,38 +1,52 @@
 // Run with Chrome installed: npm install --no-save --package-lock=false playwright-core && node --test tests/homepage.cjs
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { existsSync } = require("node:fs");
-const { fileURLToPath, pathToFileURL } = require("node:url");
+const { existsSync, readFileSync } = require("node:fs");
+const { gzipSync } = require("node:zlib");
+const { join } = require("node:path");
 const { chromium } = require("playwright-core");
 
-const home = new URL("../index.html", pathToFileURL(__filename)).href;
+const home = "https://portfolio.test/";
+const localFile = (url) => join(__dirname, "..", new URL(url).pathname.slice(1) || "index.html");
+
+// Exercise real same-origin font and image loading without a server or external requests.
+async function portfolioPage(browser, options, onAsset) {
+  const page = await browser.newPage(options);
+  await page.route("**/*", async (route) => {
+    const url = route.request().url();
+    if (!url.startsWith(home)) return route.abort();
+    const path = localFile(url);
+    if (onAsset) await onAsset(url.slice(home.length) || "index.html", path);
+    await route.fulfill({ path });
+  });
+  return page;
+}
 
 test("day, projects, night, and keyboard return", async (t) => {
   const browser = await chromium.launch({ channel: "chrome" });
   t.after(() => browser.close());
-  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const page = await portfolioPage(browser, { reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route(/^https?:/, (route) => route.abort());
+  const requests = [];
+  page.on("request", (request) => requests.push(request.url()));
   await page.goto(home);
   const visible = (selector) => page.locator(selector).isVisible();
   assert.ok(await page.locator("#work summary").first().isVisible(), "Work is visible by default");
   assert.equal(await visible("#projects"), false);
   assert.equal(await page.locator('a[href="mailto:hi@nitinjain.me"]').count(), 2);
   assert.equal(
-    await page.evaluate(() =>
-      performance.getEntriesByType("resource").some(({ name }) => name.includes("rainier-night")),
-    ),
+    requests.some((url) => url.includes("rainier-night")),
     false,
   );
-
   await page.getByRole("link", { name: "Projects", exact: true }).click();
+  assert.equal(await page.locator('[role="status"]').textContent(), "Projects");
   assert.ok(await visible("#projects"));
   assert.equal(await visible("#work"), false);
   await page.locator("#projects summary").first().press("Enter");
   assert.ok(await visible("#projects details[open] a"));
   for (const url of await page.locator("a").evaluateAll((links) => links.map((a) => a.href))) {
-    if (url.startsWith("file:")) assert.ok(existsSync(fileURLToPath(url)), url);
+    if (url.startsWith(home)) assert.ok(existsSync(localFile(url)), url);
   }
   await page.getByText("After hours", { exact: true }).click();
   assert.ok(await visible("#questions details[open] p"));
@@ -51,10 +65,11 @@ test("day, projects, night, and keyboard return", async (t) => {
   await page.goBack();
   await page.locator("#projects").waitFor({ state: "visible" });
   assert.ok(await visible('a[href="#piano"]:focus'), "Back restores the question link");
-  await page.getByText("Night", { exact: true }).press("Enter");
-  await page.getByText("Day", { exact: true }).press("Enter");
-  assert.ok(await visible("#projects"), "Day remembers which archive was selected");
-  await page.getByText("Night", { exact: true }).press("Enter");
+  await page.getByRole("link", { name: /^Night,/ }).press("Enter");
+  await page.getByRole("link", { name: /^Day,/ }).press("Enter");
+  assert.ok(await visible("#work"), "Work always opens Selected work");
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("link", { name: /^Night,/ }).press("Enter");
   assert.ok(await visible("#questions"));
   await page.goBack();
   await page.locator("#projects").waitFor({ state: "visible" });
@@ -67,22 +82,42 @@ test("day, projects, night, and keyboard return", async (t) => {
     .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON()));
   assert.ok(demo.bottom <= source.top, "Project links have separate tap targets");
   await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('.modes a[href="#night"]').click();
+  const question = await page.locator("#piano summary").boundingBox();
+  assert.ok(question.y + question.height <= 569, "Questions are in view on a short phone");
+  await page.goBack();
+  await page.locator("#projects").waitFor({ state: "visible" });
+  await page.locator('.modes a[href="#night"]').press("Enter");
+  assert.ok(await visible("#piano summary:focus"), "Keyboard reveals the first question on a short phone");
+  await page.goBack();
+  await page.locator("#projects").waitFor({ state: "visible" });
+  assert.ok(await visible('.modes a[href="#night"]:focus'), "Back restores the originating header link");
+  await page.keyboard.press("Tab");
+  assert.ok(await visible('.actions a[href^="mailto:"]:focus'), "The next Tab stays in the portfolio");
+  await page.goForward();
+  await page.locator("#piano summary:focus").waitFor({ state: "visible" });
+  await page.goBack();
+  await page.locator("#projects").waitFor({ state: "visible" });
+  await page.setViewportSize({ width: 320, height: 900 });
   await page.locator('a[href="#piano"]').press("Enter");
   await page.locator('.modes a[href="#day"]').press("Enter");
   await page.goBack();
   await page.locator("#questions").waitFor({ state: "visible" });
   assert.ok(await visible(".modes a:focus"), "Back keeps focus in the header when switching modes there");
   await page.goForward();
-  await page.locator("#projects").waitFor({ state: "visible" });
+  await page.locator("#work").waitFor({ state: "visible" });
   assert.ok(await visible(".modes a:focus"), "Forward keeps focus in the header");
   for (const width of [320, 369, 370, 390, 640, 641, 850, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     for (const mode of ["Night", "Day"]) {
-      await page.getByText(mode, { exact: true }).click();
+      await page.getByRole("link", { name: new RegExp("^" + mode + ",") }).click();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), mode + width);
     }
   }
-  const direct = await browser.newPage({ viewport: { width: 390, height: 700 } });
+  const direct = await portfolioPage(browser, {
+    viewport: { width: 390, height: 700 },
+    deviceScaleFactor: 2,
+  });
   direct.on("pageerror", (error) => errors.push(error.message));
   const images = [];
   direct.on("request", (request) => {
@@ -90,7 +125,7 @@ test("day, projects, night, and keyboard return", async (t) => {
   });
   await direct.goto(home + "#night");
   assert.equal(images.length, 1, "Only the requested illustration should load");
-  assert.match(images[0], /rainier-night/);
+  assert.match(images[0], /rainier-night-mobile\.webp$/);
   assert.equal(await direct.evaluate(() => window.scrollY), 0);
   for (const hash of ["#work", "#about", "#projects", "#resume", "#contact"]) {
     await direct.goto(home + hash);
@@ -98,12 +133,18 @@ test("day, projects, night, and keyboard return", async (t) => {
   }
   await direct.waitForFunction(() => history.state?.portfolioView === "#projects");
   await direct.reload();
-  assert.ok(await direct.locator("#projects summary").first().isVisible(), "Reload remembers Projects at contact");
+  assert.ok(
+    await direct.locator("#projects summary").first().isVisible(),
+    "Reload remembers Projects at contact",
+  );
   await direct.locator('a[href="#piano"]').press("Enter");
   await direct.goBack();
   await direct.locator("#projects").waitFor({ state: "visible" });
   assert.equal(new URL(direct.url()).hash, "#contact");
-  assert.ok(await direct.locator('a[href="#piano"]:focus').isVisible(), "Back restores the question link at contact");
+  assert.ok(
+    await direct.locator('a[href="#piano"]:focus').isVisible(),
+    "Back restores the question link at contact",
+  );
   await direct.goto(home + "#ideas");
   await direct.locator("#ideas").waitFor({ state: "visible", timeout: 2500 });
   await direct.setViewportSize({ width: 1280, height: 320 });
@@ -111,7 +152,7 @@ test("day, projects, night, and keyboard return", async (t) => {
   const resume = await direct.locator("#resume").boundingBox();
   assert.ok(resume.y >= 0 && resume.y + resume.height <= 320, "Résumé bookmark stays in view");
   assert.deepEqual(errors, []);
-  const plain = await browser.newPage({ javaScriptEnabled: false });
+  const plain = await portfolioPage(browser, { javaScriptEnabled: false });
   await plain.goto(home);
   assert.equal(await plain.locator(".navlink:visible").count(), 1);
   for (const id of ["work", "projects", "questions"]) {
@@ -128,10 +169,9 @@ test("day, projects, night, and keyboard return", async (t) => {
 test("Rainier changes light and a moving pointer disturbs only the lake", async (t) => {
   const browser = await chromium.launch({ channel: "chrome" });
   t.after(() => browser.close());
-  const page = await browser.newPage({
+  const page = await portfolioPage(browser, {
     viewport: { width: 728, height: 1000 },
     reducedMotion: "no-preference",
-    offline: true,
   });
   const prints = [];
   page.on("request", (request) => {
@@ -147,13 +187,19 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   for (const mode of ["day", "night"]) {
     if (mode === "night") {
       await page.getByRole("button", { name: "Switch to Night" }).click();
+      assert.ok(await page.locator("#ideas").isVisible(), "Questions are usable before sunset finishes");
       await page.locator("html.turning").waitFor({ state: "attached" });
       await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
       assert.deepEqual(prints, ["rainier-day.webp", "rainier-night.webp"]);
       assert.equal(await page.locator(".stars circle").count(), 8);
     }
     // Hold the boat, birds and stars so only the water can change.
-    await scene.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.pause()));
+    await page.mouse.move(0, 0);
+    await scene.evaluate(async (el) => {
+      const animations = el.getAnimations({ subtree: true });
+      for (const animation of animations) animation.pause();
+      await Promise.all(animations.map((animation) => animation.ready));
+    });
     const { x, y, width, height } = await scene.boundingBox();
     const clip = { x: x + width * 0.48, y: y + height * 0.66, width: width * 0.4, height: height * 0.2 };
     const water = () => page.screenshot({ clip });
@@ -186,10 +232,129 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     await page.waitForFunction(() => !document.querySelector(".surface").getAnimations().length);
     assert((await water()).equals(rest), mode + " water did not settle");
   }
+  await page.getByRole("button", { name: "Pause animation" }).click();
+  assert.ok(
+    await scene.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === "paused")),
+  );
+  await page.getByRole("button", { name: "Resume animation" }).press("Enter");
+  await page.getByRole("button", { name: "Switch to Day" }).click();
+  await page.waitForFunction(() => {
+    const light = Number(getComputedStyle(document.body, "::before").opacity);
+    return light > 0 && light < 0.45;
+  });
+  await page.getByRole("button", { name: "Switch to Night" }).click();
+  await page.locator("html.night.dark:not(.turning)").waitFor({ state: "attached" });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Switch to Day" }).click();
   assert.equal(await page.locator("html.turning, html.night").count(), 0);
   assert.ok(
     await scene.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === "paused")),
+  );
+});
+
+test("mobile loads one print and navigation works while the second is pending", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  const prints = [];
+  let bytes = 0;
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  const page = await portfolioPage(
+    browser,
+    {
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      reducedMotion: "no-preference",
+    },
+    async (file, path) => {
+      const data = readFileSync(path);
+      bytes += /\.(html|css|js|svg)$/.test(file) ? gzipSync(data).length : data.length;
+      if (file.includes("rainier-")) prints.push(file);
+      if (file.includes("rainier-night")) await pending;
+    },
+  );
+  page.setDefaultTimeout(5000);
+  await page.goto(home);
+  await page.waitForSelector(".motion-toggle");
+  await page.waitForFunction(
+    () => document.querySelector(".passage").getAnimations()[0].playState === "running",
+  );
+  assert.deepEqual(prints, ["images/rainier-day-mobile.webp"]);
+  assert.ok(bytes < 75 * 1024, "First-party mobile transfer including idle JS, gzip estimate " + bytes);
+  const request = page.waitForRequest(/rainier-night/);
+  const questions = page.locator('.modes a[href="#night"]');
+  await questions.hover();
+  await request;
+  assert.ok(await page.locator("#work").isVisible());
+  await questions.click();
+  assert.equal(await page.locator('[role="status"]').textContent(), "Questions I’m exploring");
+  await page.locator("#piano summary").press("Enter");
+  await page.locator("#piano[open] p").waitFor({ state: "visible" });
+  const fadeOnHold = () =>
+    document.body
+      .getAnimations({ subtree: true })
+      .some((a) => a.effect.target === document.body && a.playState === "paused");
+  await page.waitForFunction(fadeOnHold);
+  // Reverse twice while the night print is pending. It must not expose an empty layer.
+  await page.evaluate(() => {
+    document.querySelector('.modes a[href="#day"]').click();
+    document.querySelector('.modes a[href="#night"]').click();
+  });
+  await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
+  assert.ok(await page.locator(".daylight").isVisible(), "A stalled print leaves the old one in place");
+  const day = page.locator('.modes a[href="#day"]');
+  await day.hover();
+  await day.click();
+  await questions.click();
+  await page.waitForFunction(fadeOnHold, null, { timeout: 1800 });
+  await day.click();
+  const response = page.waitForResponse(/rainier-night/);
+  release();
+  await (await response).finished();
+  await page.locator("html:not(.turning)").waitFor({ state: "attached" });
+  assert.ok(await page.locator("#work").isVisible());
+  assert.equal(
+    await page.locator("html.turning, html.dark").count(),
+    0,
+    "Late images cannot change the view",
+  );
+
+  await questions.click();
+  await page.waitForFunction(() => Number(getComputedStyle(document.body, "::before").opacity) > 0.05);
+  await page.setViewportSize({ width: 390, height: 300 });
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.waitForFunction(
+    () => document.querySelector(".passage").getAnimations()[0].playState === "paused",
+  );
+  assert.ok(await page.locator("html.turning").count(), "Scrolling pauses the boat but preserves dusk");
+  await page.locator("html.dark:not(.turning)").waitFor({ state: "attached" });
+});
+
+test("a blocked font and a late print do not prevent night motion", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  let finish;
+  const pending = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const page = await portfolioPage(browser, { reducedMotion: "no-preference" }, (file) => {
+    if (file.endsWith(".woff2") || file.includes("rainier-night")) return pending;
+  });
+  await page.goto(home, { waitUntil: "domcontentloaded" });
+  const night = page.waitForRequest(/rainier-night/);
+  await page.evaluate(() => document.querySelector('.modes a[href="#night"]').click());
+  await night;
+  assert.ok(await page.locator("#questions").isVisible());
+  assert.ok(await page.locator(".daylight").isVisible());
+  await page.locator(".motion-toggle").waitFor({ timeout: 6000 });
+  assert.ok(await page.locator(".daylight").isVisible());
+  finish();
+  await page.locator("html.dark .starlight").waitFor();
+  await page.waitForFunction(
+    () => document.querySelector(".stars circle").getAnimations()[0].playState === "running",
+    null,
+    { timeout: 2000 },
   );
 });
