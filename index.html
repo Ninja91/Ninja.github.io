@@ -203,7 +203,11 @@
                   <path fill="black" d="M846 166h18v3h-18zM831 172h32v1.5h-32zM711 201h53v1.8h-53zM710 208h18v3h-18zM799 220h60v4h-60z"/>
                 </mask>
               </defs>
-              <ellipse class="afterglow" cx="800" cy="309" rx="215" ry="136" fill="url(#last-light)"/>
+              <g class="afterglow">
+                <ellipse cx="800" cy="309" rx="302" ry="150" fill="url(#last-light)"/>
+                <ellipse cx="790" cy="495" rx="104" ry="28" fill="url(#last-light)" opacity=".58"/>
+                <path stroke="#ffdb91" stroke-width="2.5" d="M778 481h28m-41 5h20m7 2h25m-39 4h24m-55 5h17m6 1h19m6 2h28m-44 6h28m-47 7h32"/>
+              </g>
               <g clip-path="url(#ridge)">
                 <g class="solar">
                   <circle cx="785" cy="175" r="73" fill="#e45126" mask="url(#sun-lines)"/>
@@ -258,16 +262,16 @@
             <details>
               <summary>
                 <svg aria-hidden="true" class="pic"><use href="#band" /></svg>
-                <span>Recognizing gestures at the wrist</span>
+                <span>Reading gestures from muscle signals</span>
                 <span class="org">Meta · 2022–present</span>
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
               <div class="more">
                 <p>
-                  Pinch your fingers and the muscles in your forearm produce a tiny electrical signal.
-                  I led the work to recognize those gestures on the band itself. I designed how we trained
-                  the models, measured their speed on a hardware emulator, and reduced weights to fewer than
-                  eight bits each to save power.
+                  Pinch your thumb and index finger together. The band recognizes that gesture from tiny
+                  electrical signals in your forearm. I designed how we trained the models, measured their
+                  speed on a hardware emulator, and reduced model weights to fewer than eight bits each
+                  to save power.
                 </p>
                 <a
                   href="https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/"

@@ -167,13 +167,13 @@
 
   function buildScene() {
     const light = [
-      { opacity: 0, offset: 0.19, easing: "cubic-bezier(.6,0,.4,1)" },
+      { opacity: 0, offset: 0.19, easing: "cubic-bezier(.76,0,.24,1)" },
       { opacity: 1, offset: 0.81 },
     ];
     const blush = [
       { opacity: 0, offset: 0.08, easing: "ease-in-out" },
-      { opacity: 0.15, offset: 0.35, easing: "ease-in-out" },
-      { opacity: 0, offset: 0.66 },
+      { opacity: 0.23, offset: 0.46, easing: "ease-in-out" },
+      { opacity: 0, offset: 0.69 },
     ];
     const reflection = [
       { opacity: 0, offset: 0.09, easing: "ease-in-out" },
@@ -187,14 +187,14 @@
     const ink = [
       // Time, text, secondary text, accents.
       [0, "#212626", "#616764", "#b33e1a"],
-      [0.3, "#212626", "#474e4c", "#902f13"],
+      [0.29, "#212626", "#474e4c", "#902f13"],
       [0.4, "#181d1e", "#313535", "#702407"],
       [0.46, "#0c1010", "#202121", "#481603"],
       [0.49, "#000", "#101010", "#260902"],
       [0.51, "#000", "#000", "#000"],
-      [0.528, "#fff", "#fff", "#fff"],
-      [0.54, "#fff", "#f3f2ef", "#fff1e4"],
-      [0.56, "#fff8eb", "#d7dfe5", "#ffdc9d"],
+      [0.5195, "#fff", "#fff", "#fff"],
+      [0.53, "#fff", "#f3f2ef", "#fff1e4"],
+      [0.545, "#fff8eb", "#d7dfe5", "#ffdc9d"],
       [0.6, "#fff8eb", "#acb9c4", "#ffdc9d"],
     ];
     const colors = (column) => ink.map((row) => ({ offset: row[0], color: row[column], easing: "step-end" }));
@@ -212,8 +212,8 @@
       { fill: "#ffdc9d", offset: 0.68 },
     ]);
     track(passage, [
-      { color: "#293639", offset: 0.4 },
-      { color: "#849aaa", offset: 0.7 },
+      { color: "#293639", offset: 0.51 },
+      { color: "#849aaa", offset: 0.64 },
     ]);
     track(scene, light, "::before");
     track(document.body, blush, "::after");
@@ -222,7 +222,7 @@
     scene.querySelectorAll(".plate").forEach((el) => track(el, reflection, "::after"));
     track(scene.querySelector(".afterglow"), [
       { opacity: 0, offset: 0.08 },
-      { opacity: 0.86, offset: 0.37 },
+      { opacity: 0.92, offset: 0.44 },
       { opacity: 0, offset: 0.7 },
     ]);
     track(scene.querySelector(".solar"), [
