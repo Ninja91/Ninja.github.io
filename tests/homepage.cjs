@@ -188,8 +188,11 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     if (mode === "night") {
       await page.getByRole("button", { name: "Switch to Night" }).click();
       assert.ok(await page.locator("#ideas").isVisible(), "Questions are usable before sunset finishes");
-      await page.locator("html.turning").waitFor({ state: "attached" });
+      await page.waitForFunction(
+        () => Number(getComputedStyle(document.querySelector(".afterglow")).opacity) > 0.6,
+      );
       await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
+      assert.equal(await scene.locator(".afterglow").evaluate((el) => getComputedStyle(el).opacity), "0");
       assert.deepEqual(prints, ["rainier-day.webp", "rainier-night.webp"]);
       assert.equal(await page.locator(".stars circle").count(), 8);
     }

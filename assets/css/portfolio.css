@@ -123,7 +123,7 @@ figure::before {
 }
 body::after,
 figure::after {
-  background: #fa865a;
+  background: #de7083;
 }
 .dark body::before,
 .dark figure::before {
