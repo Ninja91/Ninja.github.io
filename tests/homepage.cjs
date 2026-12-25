@@ -32,6 +32,8 @@ test("day, projects, night, and keyboard return", async (t) => {
   const requests = [];
   page.on("request", (request) => requests.push(request.url()));
   await page.goto(home);
+  assert.equal(await page.locator("figure").evaluate(el => el.getAnimations({ subtree: true }).length), 0,
+    "Reduced motion keeps the landscape still");
   const visible = (selector) => page.locator(selector).isVisible();
   const introduction = () => page.locator(".bio:visible").evaluate((el) => el.innerText.replace(/\s+/g, " ").trim());
   const invitation = "I’d love to hear what you’re building.";
@@ -300,7 +302,7 @@ test("wide Retina tablets load one full-resolution print and dusk changes gradua
   await page.waitForFunction(() => document.querySelectorAll(".print canvas").length === 2);
   const { peak, readings } = await page.evaluate(async () => {
     const [paper] = document.body.getAnimations();
-    const tracks = document.getAnimations();
+    const tracks = document.getAnimations().filter(a => Number.isFinite(a.effect.getTiming().iterations));
     tracks.forEach((a) => a.pause());
     await Promise.all(tracks.map((a) => a.ready));
     const duration = paper.effect.getTiming().duration;
@@ -441,7 +443,7 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   await page.waitForSelector("html.turning");
   // Hold dawn where only the top of the sun shows above the ridge.
   await page.evaluate(async () => {
-    const tracks = document.getAnimations();
+    const tracks = document.getAnimations().filter(a => Number.isFinite(a.effect.getTiming().iterations));
     for (const a of tracks) a.pause();
     await Promise.all(tracks.map((a) => a.ready));
     for (const a of tracks) a.currentTime = a.effect.getTiming().duration * 0.35;
@@ -496,7 +498,26 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   const scene = page.locator("figure");
   await scene.locator(".sky-switch").waitFor();
   assert.equal(await scene.locator("button").count(), 1, "Only the sun or moon is a control");
-  assert.equal(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length), 0, "Resting print is still");
+  const loops = await scene.evaluate(el => [".flock", ".passage"].map(selector => {
+    const layer = el.querySelector(selector);
+    const animation = layer.getAnimations()[0];
+    const { duration, delay, iterations } = animation.effect.getTiming();
+    const at = ms => {
+      animation.currentTime = ms;
+      return layer.getBoundingClientRect();
+    };
+    const time = animation.currentTime;
+    const frame = el.getBoundingClientRect();
+    const wrap = duration + delay;
+    const offscreen = at(wrap - 1).left >= frame.right && at(wrap + 1).right <= frame.left;
+    const repeats = Math.abs(at(0).x - at(duration).x) < 0.1;
+    animation.currentTime = time;
+    return { selector, continuous: iterations === Infinity, offscreen, repeats };
+  }));
+  for (const loop of loops) {
+    assert.ok(loop.continuous, loop.selector + " keeps moving after arrival");
+    assert.ok(loop.offscreen && loop.repeats, loop.selector + " wraps only outside the print");
+  }
   assert.deepEqual(prints, ["rainier-day.webp"]);
   const sky = scene.locator(".sky-switch");
   await page.keyboard.press("Tab");
@@ -527,7 +548,11 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
       assert.deepEqual(prints, ["rainier-day.webp", "rainier-night.webp"]);
     }
     await page.mouse.move(0, 0);
-    assert.equal(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
+    const positions = () => scene.evaluate(el =>
+      [".passage", ".flock"].map(selector => el.querySelector(selector).getBoundingClientRect().x));
+    const [boat, birds] = await positions();
+    const surface = scene.locator(".surface");
+    assert.equal(await surface.evaluate(el => el.getAnimations().length), 0);
     const { x, y, width, height } = await scene.boundingBox();
     const clip = { x: x + width * 0.48, y: y + height * 0.66, width: width * 0.4, height: height * 0.2 };
     const water = () => page.screenshot({ clip });
@@ -541,7 +566,10 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     const moving = await water();
     await page.waitForFunction(() => !document.querySelector(".surface").getAnimations().length);
     await page.mouse.move(x + width * 0.6, y + height * 0.73);
-    assert.equal(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
+    assert.equal(await surface.evaluate(el => el.getAnimations().length), 0);
+    const [nextBoat, nextBirds] = await positions();
+    assert.ok(nextBoat > boat + 0.5, "Boat keeps sailing during " + mode);
+    if (mode === "day") assert.ok(nextBirds > birds + 1, "Birds keep flying during the day");
     const settled = await water();
     const { changed, residual } = await page.evaluate(
       async (images) => {
@@ -614,7 +642,9 @@ test("mobile loads one print and navigation works while the second is pending", 
   page.setDefaultTimeout(5000);
   await page.goto(home);
   await page.waitForSelector(".sky-switch");
-  assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  assert.deepEqual(await page.evaluate(() => document.getAnimations()
+    .filter(a => a.effect.target.matches(".flock, .passage") && a.effect.getTiming().iterations === Infinity)
+    .map(a => a.effect.target.getAttribute("class")).sort()), ["flock", "passage"]);
   assert.deepEqual(prints, ["images/rainier-day-mobile.webp"]);
   assert.ok(bytes < 75 * 1024, "First-party mobile transfer including idle JS, gzip estimate " + bytes);
   const request = page.waitForRequest(/rainier-night/);
