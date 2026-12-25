@@ -176,8 +176,8 @@
               </p>
             </div>
             <p class="availability">
-              <span class="by-day">Working on personal AI or building a team? Let’s talk.</span>
-              <span class="by-night">I’m an ML engineer at Meta. Let’s talk.</span>
+              <span class="by-day">I’m open to collaborations and the right next team.</span>
+              <span class="by-night">ML engineer at Meta. Open to thoughtful teams and collaborations.</span>
             </p>
             <div class="actions">
               <a href="mailto:hi@nitinjain.me">
@@ -192,8 +192,10 @@
           </div>
           <figure aria-hidden="true">
             <div class="print" aria-hidden="true">
-              <div class="plate daylight"></div>
-              <div class="plate starlight"></div>
+              <div class="plate daylight">
+                <span class="lake-shift"></span><span class="reflection"></span>
+              </div>
+              <div class="plate starlight"><span class="reflection"></span></div>
             </div>
             <svg class="fallback" viewBox="0 0 1152 734" aria-hidden="true">
               <path fill="currentColor" opacity=".08" d="M20 484 138 372 250 407 485 208 612 266 715 381 848 340 1132 419V485Z"/>
@@ -273,8 +275,10 @@
             <h2>Selected work</h2>
             <article>
               <svg aria-hidden="true" class="pic"><use href="#band" /></svg>
-              <h3>Meta Neural Band <span class="org">ML engineer · <span>2022–present</span></span></h3>
-              <p>I trained models to read muscle signals at the wrist using fewer than 8 bits per weight.</p>
+              <div class="entry-title">
+                <h3>Meta Neural Band</h3><span class="org">ML engineer · <span>2022–present</span></span>
+              </div>
+              <p>I designed training and evaluation recipes, benchmarked on a hardware emulator, and shrank weights below 8 bits.</p>
               <a
                 href="https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/"
                 aria-label="Launch post for Meta Neural Band"
@@ -287,11 +291,13 @@
             </article>
             <article>
               <svg aria-hidden="true" class="pic"><use href="#sound" /></svg>
-              <h3>Amazon Alexa <span class="org">Senior engineer · <span>2016–2022</span></span></h3>
-              <p>I led follow-up suggestions to 2× throughput (200+ requests/s) by caching context on demand.</p>
+              <div class="entry-title">
+                <h3>Amazon Alexa</h3><span class="org">Senior engineer · <span>2016–2022</span></span>
+              </div>
+              <p>I led development of follow-ups to 2× throughput (200+ requests/s) through lazy caching and simpler rules.</p>
               <a
                 href="https://patents.google.com/patent/US11527237B1/en"
-                aria-label="User-system dialog expansion patent for Alexa"
+                aria-label="Dialogue patent, User-system dialog expansion for Alexa"
                 target="_blank"
                 rel="noopener"
               >
@@ -301,7 +307,9 @@
             </article>
             <article>
               <svg aria-hidden="true" class="pic"><use href="#chip" /></svg>
-              <h3>ExecuTorch on Arm <span class="org">PyTorch contributor</span></h3>
+              <div class="entry-title">
+                <h3>ExecuTorch on Arm</h3><span class="org">PyTorch contributor</span>
+              </div>
               <p>I added support for <span>16-bit</span> activations and <span>8-bit</span> weights in fully connected layers.</p>
               <a
                 href="https://github.com/pytorch/executorch/pull/13801"
@@ -387,7 +395,7 @@
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
               <div class="more">
-                <p>
+                <p class="takes-copy" hidden>
                   Two synthesized takes of five notes. In the second, the fourth note arrives 160 milliseconds late.
                 </p>
                 <div class="takes" hidden>
@@ -487,6 +495,7 @@
       }
       if (window.AudioContext) {
         takes.hidden = false;
+        piano.querySelector(".takes-copy").hidden = false;
         [...takes.children].forEach((button, take) => {
           button.onclick = async () => {
             const stopping = playing?.button === button;
@@ -498,6 +507,7 @@
               audio = new AudioContext();
             } catch {
               takes.hidden = true;
+              piano.querySelector(".takes-copy").hidden = true;
               return;
             }
             const label = button.getAttribute("aria-label");
@@ -676,25 +686,6 @@
       const sceneDeadline = setTimeout(queueScene, 2500);
       window.addEventListener("load", queueScene);
 
-      if (location.hostname === "nitinjain.me")
-        window.addEventListener(
-          "load",
-          () => whenIdle(() => {
-            const id = "G-0BB3LXHYCM";
-            window.dataLayer = window.dataLayer || [];
-            function gtag() {
-              window.dataLayer.push(arguments);
-            }
-            gtag("js", new Date());
-            gtag("config", id);
-            const tag = document.createElement("script");
-            tag.async = true;
-            tag.fetchPriority = "low";
-            tag.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
-            document.head.append(tag);
-          }),
-          { once: true },
-        );
     </script>
   </body>
 </html>

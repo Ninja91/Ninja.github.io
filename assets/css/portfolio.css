@@ -91,11 +91,7 @@ body {
   --signal: #ffdc9d;
   color-scheme: dark;
 }
-/* Crossfade two sheets of paper without repainting the text each frame. */
-.turning body,
-figure {
-  background: #fbf9f5;
-}
+/* The text follows the light while the paper passes through sunset. */
 .turning body {
   --ink: currentColor;
   --copy: currentColor;
@@ -104,27 +100,8 @@ figure {
   --light: currentColor;
   --line: color-mix(in srgb, currentColor 20%, transparent);
 }
-.turning body::before,
-.turning body::after,
-figure::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0;
-}
-body::before,
-figure::before {
-  background: #151f29;
-}
-body::after,
-figure::after {
-  background: #a83d69;
-}
-.dark body::before,
-.dark figure::before {
-  opacity: 1;
+figure {
+  background: var(--paper);
 }
 #resume {
   scroll-margin-top: min(26rem, 55vh);
@@ -341,7 +318,6 @@ figure {
 .plate,
 .skyline,
 .fallback,
-figure::after,
 .surface {
   position: absolute;
   inset: 0;
@@ -399,28 +375,22 @@ html.dark:not(.turning) .daylight {
 .starlight {
   opacity: 0;
 }
-.turning .daylight::before,
-.plate::after {
-  content: "";
+.lake-shift,
+.reflection {
   position: absolute;
   inset: 0;
   background: inherit;
   opacity: 0;
 }
 /* Offset the opposing brushstrokes so they don't cancel out at dusk. */
-.turning .daylight::before {
+.lake-shift {
   clip-path: inset(65% 0 9%);
   transform: translateY(0.55%);
 }
-.plate::after {
+.reflection {
   transform: translateX(17%);
   mask-image: radial-gradient(ellipse 8.4% 15% at 51% 78%, black 48%, transparent 100%);
   clip-path: inset(65% 0 0);
-}
-figure::after {
-  content: "";
-  opacity: 0;
-  z-index: 1;
 }
 .skyline {
   fill: none;
@@ -652,6 +622,15 @@ article h3 {
   margin: 0;
   font: 400 clamp(17px, 1.75vw, 20px)/1.35 var(--sans);
   letter-spacing: -0.014em;
+}
+.entry-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 14px;
+}
+.entry-title .org {
+  margin: 0;
 }
 article span span,
 article p span {
@@ -933,6 +912,16 @@ footer > a:hover {
   article > :is(a, .sources) {
     grid-row: 1;
   }
+  .entry-title {
+    display: contents;
+  }
+  .entry-title h3 {
+    grid-column: 2;
+  }
+  .entry-title .org {
+    grid-column: 2 / -1;
+    margin-bottom: 5px;
+  }
   article a {
     font-size: 14px;
     gap: 3px;
@@ -955,6 +944,12 @@ footer > a:hover {
   }
   article > :is(a, .sources) {
     grid-column: 2;
+  }
+  .entry-title h3 {
+    grid-column: 1;
+  }
+  .entry-title .org {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 640px) {

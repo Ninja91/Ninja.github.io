@@ -2,8 +2,7 @@
   // Keep instant navigation and the static print if native motion is unavailable.
   if (
     !window.IntersectionObserver ||
-    !window.KeyframeEffect ||
-    !("pseudoElement" in KeyframeEffect.prototype)
+    !window.KeyframeEffect
   )
     return;
   const scene = document.querySelector(".intro figure");
@@ -118,6 +117,7 @@
   function sync() {
     shine?.cancel();
     sky.setAttribute("aria-label", isNight ? "Switch to Day" : "Switch to Night");
+    sky.setAttribute("aria-description", isNight ? "Show my work and projects." : "Read my questions about personal AI.");
     hold.setAttribute("aria-label", paused ? "Resume animation" : "Pause animation");
     hold.classList.toggle("paused", paused);
     sky.title = sky.getAttribute("aria-label");
@@ -156,12 +156,12 @@
     target.addEventListener("focus", prepare);
   }
 
-  function track(node, frames, pseudoElement) {
+  function track(node, frames) {
     // Hold endpoints outside each layer’s active interval, including in reverse.
     const first = frames[0],
       last = frames[frames.length - 1];
     const keyframes = [{ ...first, offset: 0 }, ...frames, { ...last, offset: 1 }];
-    const animation = node.animate(keyframes, { duration, fill: "both", pseudoElement });
+    const animation = node.animate(keyframes, { duration, fill: "both" });
     tracks.push(animation);
   }
 
@@ -170,18 +170,32 @@
       { opacity: 0, offset: 0.19, easing: "cubic-bezier(.84,0,.16,1)" },
       { opacity: 1, offset: 0.81 },
     ];
-    const blush = [
-      { opacity: 0, offset: 0.08, easing: "ease-in-out" },
-      { opacity: 0.32, offset: 0.46, easing: "ease-in-out" },
-      { opacity: 0, offset: 0.69 },
-    ];
     const reflection = [
       { opacity: 0, offset: 0.09, easing: "ease-in-out" },
       { opacity: 1, offset: 0.47 },
       { opacity: 1, offset: 0.6, easing: "ease-in-out" },
       { opacity: 0, offset: 0.98 },
     ];
-    track(document.body, light, "::before");
+    // Animate paper color directly so reverse playback paints the entire page.
+    const ease = (t, x) => {
+      t = Math.max(0, Math.min(1, t));
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 20; i++) {
+        const u = (lo + hi) / 2;
+        const at = 3 * u * (1 - u) * (x * (1 - u) + (1 - x) * u) + u ** 3;
+        if (at < t) lo = u;
+        else hi = u;
+      }
+      return 3 * lo ** 2 - 2 * lo ** 3;
+    };
+    const paper = Array.from({ length: 201 }, (_, i) => {
+      const t = i / 200;
+      const light = ease((t - 0.19) / 0.62, 0.84);
+      const rgb = [251, 249, 245].map((v, j) => Math.round(v * (1 - light) + [21, 31, 41][j] * light));
+      return { offset: t, backgroundColor: "rgb(" + rgb.join(",") + ")" };
+    });
+    track(document.body, paper);
+    track(scene, paper);
     // Darken secondary text and red ink as dusk falls. Only the contrast
     // crossover needs pure black or white, for less than a tenth of a second.
     const ink = [
@@ -192,7 +206,7 @@
       [0.445, "#0c1010", "#202121", "#481603"],
       [0.475, "#000", "#101010", "#260902"],
       [0.495, "#000", "#000", "#000"],
-      [0.505, "#fff", "#fff", "#fff"],
+      [0.5105, "#fff", "#fff", "#fff"],
       [0.52, "#fff", "#f3f2ef", "#fff1e4"],
       [0.535, "#fff8eb", "#d7dfe5", "#ffdc9d"],
       [0.59, "#fff8eb", "#acb9c4", "#ffdc9d"],
@@ -220,12 +234,9 @@
       { color: "#293639", offset: 0.51 },
       { color: "#849aaa", offset: 0.64 },
     ]);
-    track(scene, light, "::before");
-    track(document.body, blush, "::after");
-    track(scene, blush, "::after");
     scene.querySelectorAll(".starlight,.stars,.lamps").forEach((el) => track(el, light));
-    track(scene.querySelector(".daylight"), reflection, "::before");
-    scene.querySelectorAll(".plate").forEach((el) => track(el, reflection, "::after"));
+    track(scene.querySelector(".lake-shift"), reflection);
+    scene.querySelectorAll(".reflection").forEach((el) => track(el, reflection));
     track(scene.querySelector(".afterglow"), [
       { opacity: 0, offset: 0.08 },
       { opacity: 0.92, offset: 0.44 },
@@ -236,8 +247,8 @@
       { transform: "translateY(32%)", offset: 0.56 },
     ]);
     track(scene.querySelector(".lunar"), [
-      { transform: "translateY(32%)", offset: 0.4, easing: "ease-in-out" },
-      { transform: "translateY(0)", offset: 1 },
+      { transform: "translateY(32%)", offset: 0.24, easing: "ease-in-out" },
+      { transform: "translateY(0)", offset: 0.86 },
     ]);
     track(flock, [
       { opacity: 1, offset: 0.12, easing: "ease-in-out" },

@@ -1,4 +1,5 @@
-// Run with Chrome installed: npm install --no-save --package-lock=false playwright-core && node --test tests/homepage.cjs
+// Requires Chrome.
+// npm install --no-save --package-lock=false playwright-core && node --test tests/homepage.cjs
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { existsSync, readFileSync } = require("node:fs");
@@ -10,13 +11,13 @@ const home = "https://portfolio.test/";
 const localFile = (url) => join(__dirname, "..", new URL(url).pathname.slice(1) || "index.html");
 
 // Exercise real same-origin font and image loading without a server or external requests.
-async function portfolioPage(browser, options, onAsset) {
+async function portfolioPage(browser, options, onAsset, origin = home) {
   const page = await browser.newPage(options);
   await page.route("**/*", async (route) => {
     const url = route.request().url();
-    if (!url.startsWith(home)) return route.abort();
+    if (!url.startsWith(origin)) return route.abort();
     const path = localFile(url);
-    if (onAsset) await onAsset(url.slice(home.length) || "index.html", path);
+    if (onAsset) await onAsset(url.slice(origin.length) || "index.html", path);
     await route.fulfill({ path });
   });
   return page;
@@ -171,6 +172,25 @@ test("day, projects, night, and keyboard return", async (t) => {
       id,
     );
   }
+  assert.equal(await plain.locator(".takes-copy").isVisible(), false);
+  const production = await portfolioPage(browser, {}, null, "https://nitinjain.me/");
+  const external = [];
+  production.on("request", (request) => {
+    if (new URL(request.url()).hostname !== "nitinjain.me") external.push(request.url());
+  });
+  await production.goto("https://nitinjain.me/");
+  await production.waitForSelector(".sky-switch");
+  await production.waitForTimeout(300);
+  const trackers = external.filter((url) => /googletagmanager\.com|google-analytics\.com/.test(url));
+  assert.deepEqual(trackers, [], "Google Analytics should stay removed");
+  const saver = await portfolioPage(browser, { viewport: { width: 390, height: 844 } });
+  await saver.addInitScript(() => Object.defineProperty(navigator.connection, "saveData", { value: true }));
+  await saver.goto(home);
+  await saver.getByRole("button", { name: "Resume animation" }).waitFor();
+  assert.ok(await saver.locator("figure").evaluate((el) =>
+    el.getAnimations({ subtree: true }).every((a) => a.playState === "paused")));
+  await saver.getByRole("button", { name: "Switch to Night" }).click();
+  await saver.waitForSelector("html.night.dark:not(.turning)");
 });
 
 test("piano takes play only on request and stop on close or navigation", async (t) => {
@@ -322,7 +342,8 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   await page.getByRole("button", { name: "Resume animation" }).press("Enter");
   await page.getByRole("button", { name: "Switch to Day" }).click();
   await page.waitForFunction(() => {
-    const light = Number(getComputedStyle(document.body, "::before").opacity);
+    const red = Number(getComputedStyle(document.body).backgroundColor.match(/[\d.]+/)[0]);
+    const light = (251 - red) / 230;
     return light > 0 && light < 0.45;
   });
   await page.getByRole("button", { name: "Switch to Night" }).click();
@@ -408,7 +429,7 @@ test("mobile loads one print and navigation works while the second is pending", 
   );
 
   await questions.click();
-  await page.waitForFunction(() => Number(getComputedStyle(document.body, "::before").opacity) > 0.05);
+  await page.waitForFunction(() => Number(getComputedStyle(document.body).backgroundColor.match(/[\d.]+/)[0]) < 239);
   await page.setViewportSize({ width: 390, height: 300 });
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await page.waitForFunction(
@@ -471,4 +492,54 @@ test("failed artwork keeps the requested theme and a recovery restores the print
   await page.locator('.modes a[href="#night"]').click();
   await page.waitForSelector("html.night.dark:not(.turning, [data-print-error])");
   assert.ok(await page.locator(".starlight").isVisible());
+});
+
+test("lossless sunset frames keep the title legible in both directions", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await portfolioPage(browser, {
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+  });
+  await page.goto(home);
+  await page.waitForSelector(".sky-switch");
+  const session = await page.context().newCDPSession(page);
+  const frames = [];
+  session.on("Page.screencastFrame", (frame) => {
+    frames.push(frame.data);
+    session.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {});
+  });
+  await session.send("Page.startScreencast", {
+    format: "png", everyNthFrame: 2, maxWidth: 390, maxHeight: 844,
+  });
+  await page.locator(".sky-switch").click();
+  await page.waitForSelector("html.night.dark:not(.turning)");
+  const sunsetFrames = frames.length;
+  await page.locator(".sky-switch").click();
+  await page.waitForSelector("html:not(.night, .dark, .turning)");
+  await session.send("Page.stopScreencast");
+  assert.ok(sunsetFrames >= 15 && frames.length - sunsetFrames >= 15, "Both transitions should supply rendered frames");
+  const minimum = await page.evaluate(async (frames) => {
+    const ctx = new OffscreenCanvas(390, 844).getContext("2d", { willReadFrequently: true });
+    const lum = (rgb) => rgb.reduce((s, v, i) =>
+      s + [0.2126, 0.7152, 0.0722][i] * (v <= 10.314 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
+    let minimum = Infinity;
+    for (const frame of frames) {
+      const image = new Image();
+      image.src = "data:image/png;base64," + frame;
+      await image.decode();
+      ctx.drawImage(image, 0, 0);
+      const paper = lum(ctx.getImageData(10, 300, 1, 1).data.slice(0, 3));
+      const ink = ctx.getImageData(22, 100, 168, 44).data;
+      // Solid title strokes give a contrast reading independent of antialiasing.
+      let contrast = 1;
+      for (let i = 0; i < ink.length; i += 4) {
+        const l = lum(ink.slice(i, i + 3));
+        contrast = Math.max(contrast, (Math.max(l, paper) + 0.05) / (Math.min(l, paper) + 0.05));
+      }
+      minimum = Math.min(minimum, contrast);
+    }
+    return minimum;
+  }, frames);
+  assert.ok(minimum >= 4.5, "Rendered title contrast fell to " + minimum.toFixed(2) + ":1");
 });
