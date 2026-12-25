@@ -1,15 +1,11 @@
 (() => {
   // Keep instant navigation and the static print if native motion is unavailable.
-  if (
-    !window.IntersectionObserver ||
-    !window.KeyframeEffect
-  )
-    return;
+  if (!window.IntersectionObserver || !window.KeyframeEffect || !window.CSS?.registerProperty) return;
   const scene = document.querySelector(".intro figure");
   const modes = document.querySelector(".modes");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   scene.removeAttribute("aria-hidden");
-  scene.setAttribute("aria-label", "Mount Rainier");
+  scene.setAttribute("aria-label", "A sailboat crosses the lake below Mount Rainier");
 
   function control(name) {
     const button = document.createElement("button");
@@ -24,7 +20,7 @@
   const passage = scene.querySelector(".passage");
   const flock = scene.querySelector(".flock");
   const motion = [];
-  let paused = !!navigator.connection?.saveData;
+  let paused = saveData;
   let inView = false;
   function loop(element, frames, seconds, delay = 0) {
     const animation = element.animate(frames, { duration: seconds * 1000, iterations: Infinity, delay });
@@ -44,7 +40,7 @@
       { transform: sail(-494), offset: 0.60911 },
       { transform: sail(0) },
     ],
-    530,
+    400,
   );
   loop(
     passage.querySelector(".hull"),
@@ -65,7 +61,7 @@
       { transform: fly(-366, 12), offset: 0.73401 },
       { transform: fly(0, 0) },
     ],
-    265,
+    210,
   );
   [...flock.children].forEach((bird, i) => {
     const wing = bird.firstElementChild;
@@ -93,7 +89,10 @@
   const hold = control("motion-toggle");
   hold.onclick = () => {
     paused = !paused;
-    updateMotion();
+    if (!waitingForPrint) {
+      for (const track of tracks) paused ? track.pause() : track.play();
+    }
+    sync();
   };
 
   // The original stars are already inked. Individually veil just eight of them.
@@ -139,17 +138,16 @@
   }, { threshold: 0.1 }).observe(scene);
 
   // All layers share a timeline so a second click can reverse it in place.
-  const duration = 2400;
+  const duration = 2000;
   const tracks = [];
-  let nextPrint;
   let waitingForPrint = false;
 
   // Start the other print on interaction, never on initial load or data saver.
   function prepare(event) {
-    if (event.currentTarget.getAttribute("aria-current") === "true" || navigator.connection?.saveData) return;
+    if (event.currentTarget.getAttribute("aria-current") === "true" || saveData) return;
     // During a stalled switch, the opposite view is already on the paper.
     if (isNight !== root.classList.contains("dark")) return;
-    if (!tracks.length && !nextPrint) nextPrint = loadPrint(!isNight);
+    if (!tracks.length) loadPrint(!isNight);
   }
   for (const target of [sky, ...document.querySelectorAll(".modes a, .tease")]) {
     target.addEventListener("pointerenter", prepare);
@@ -166,48 +164,34 @@
   }
 
   function buildScene() {
-    const bounds = scene.getBoundingClientRect();
-    const height = document.body.scrollHeight + innerHeight;
-    const slope = 0.08, viewTop = scrollY, viewBottom = scrollY + innerHeight;
-    const top = Math.max(viewTop, Math.min(viewBottom, bounds.top + scrollY));
-    const bottom = Math.max(top, Math.min(viewBottom, bounds.bottom + scrollY));
-    // Move briskly through text and spend about 700 ms on the landscape.
-    const stops = [
-      [0.18, viewBottom + innerWidth * slope],
-      [0.255, bottom],
-      [0.547, top],
-      [0.622, viewTop - innerWidth * slope],
-      [0.70, -height],
+    // Sunlight, rose dusk and blue hour. Tint the print and paper together.
+    // Both inks clear 4.5:1 on rose paper. Turn accents, titles and copy
+    // a few frames apart there, so the whole page never flashes at once.
+    const twilight = [.585, "#e6473658", "#9c6865"];
+    const light = [
+      // Time, night print opacity, tint, paper, ink, copy, muted ink, accent, sun.
+      [0, 0, "#ff963e00", "#fbf9f5", "#212626", "#3f4746", "#616764", "#b33e1a", "#e45126"],
+      [.17, .03, "#ff963e24", "#f6e6d6", "#212626", "#373c39", "#4d4a46", "#972f0b", "#c04118"],
+      [.33, .12, "#ff914045", "#e8cab2", "#201d1c", "#302925", "#413431", "#822607", "#ac3311"],
+      [.42, .30, "#f276454f", "#c9a394", "#18110d", "#1d1815", "#211a18", "#400f02", "#712109"],
+      [.493, ...twilight, "#000", "#000", "#000", "#000", "#000"],
+      [.493, ...twilight, "#000", "#000", "#fff", "#fff", "#fff"],
+      [.51, ...twilight, "#000", "#000", "#fff", "#fff", "#fff"],
+      [.51, ...twilight, "#fff", "#000", "#fff", "#fff", "#fff"],
+      [.527, ...twilight, "#fff", "#000", "#fff", "#fff", "#fff"],
+      [.527, ...twilight, "#fff", "#fff", "#fff", "#fff", "#fff"],
+      [.58, .75, "#a0485650", "#68535a", "#fff8eb", "#fff5ec", "#ffefe3", "#ffe5b7", "#ffdc9d"],
+      [.64, .84, "#8c4b6936", "#4b4450", "#fff8eb", "#e3e6ea", "#cdd3df", "#ffdc9d", "#ffdc9d"],
+      [.77, .96, "#4f395b26", "#262a37", "#fff8eb", "#d7dfe5", "#acb9c4", "#ffdc9d", "#ffdc9d"],
+      [1, 1, "#4f395b00", "#151f29", "#fff8eb", "#d7dfe5", "#acb9c4", "#ffdc9d", "#ffdc9d"],
     ];
-    const edge = (left, origin, width) => stops.map(([offset, front]) => {
-      const leftY = front + slope * (left - innerWidth / 2) - origin;
-      const rightY = front + slope * (left + width - innerWidth / 2) - origin;
-      return {
-        offset,
-        clipPath: "polygon(-2px " + height + "px," + (width + 2) + "px " + height +
-          "px," + (width + 2) + "px " + rightY + "px,-2px " + leftY + "px)",
-      };
-    });
-    track(document.querySelector(".night-paper"), edge(0,0,innerWidth));
-    track(scene.querySelector(".night-field"), edge(bounds.left+scrollX,bounds.top+scrollY,bounds.width));
-    const changeAt = (node) => {
-      const box = node.getBoundingClientRect();
-      const front = box.top + box.height/2 + scrollY - slope*(box.left+box.width/2-innerWidth/2);
-      for (let i = 0; i < stops.length - 1; i++) {
-        const [start, high] = stops[i], [end, low] = stops[i+1];
-        if (front <= high && front >= low) return start + (high - front) / (high - low || 1) * (end - start);
-      }
-      return 0.5;
-    };
-    const swap = (day, night) => {
-      const at = changeAt(day.parentElement);
-      track(day, [{visibility:"visible",offset:at-0.001,easing:"step-end"},{visibility:"hidden",offset:at}]);
-      track(night, [{visibility:"hidden",offset:at-0.001,easing:"step-end"},{visibility:"visible",offset:at}]);
-    };
-    swap(document.querySelector(".bio.by-day"),document.querySelector(".bio.by-night"));
-    swap(document.querySelector(".availability .by-day"),document.querySelector(".availability .by-night"));
-    const name = document.querySelector("h1 span"), at = changeAt(name);
-    track(name,[{fontStyle:"normal",offset:at-0.001,easing:"step-end"},{fontStyle:"italic",offset:at}]);
+    // Keep the print on the paper's track. A separate opacity animation
+    // can flash the day print for a frame when Chrome plays it backwards.
+    track(document.body, light.map(([offset, opacity, , backgroundColor, ink, copy, quiet, signal, sun]) => ({
+      offset, backgroundColor, "--night-opacity": opacity,
+      "--ink": ink, "--copy": copy, "--quiet": quiet, "--signal": signal, "--light": sun,
+    })));
+    track(scene.querySelector(".skyline"), light.map(([offset, , backgroundColor]) => ({ offset, backgroundColor })));
     const reflection = [
       { opacity: 0, offset: 0.09, easing: "ease-in-out" },
       { opacity: 1, offset: 0.47 },
@@ -215,8 +199,8 @@
       { opacity: 0, offset: 0.98 },
     ];
     track(passage, [
-      { color: "#293639", offset: 0.51 },
-      { color: "#849aaa", offset: 0.64 },
+      { color: "#293639", offset: 0.48 },
+      { color: "#849aaa", offset: 0.59 },
     ]);
     track(scene.querySelector(".lake-shift"), reflection);
     scene.querySelectorAll(".reflection").forEach((el) => track(el, reflection));
@@ -226,16 +210,16 @@
     ]));
     track(scene.querySelector(".afterglow"), [
       { opacity: 0, offset: 0.08 },
-      { opacity: 0.92, offset: 0.44 },
+      { opacity: 1, offset: 0.44 },
       { opacity: 0, offset: 0.7 },
     ]);
     track(scene.querySelector(".solar"), [
       { transform: "translateY(0)", offset: 0, easing: "ease-in-out" },
-      { transform: "translateY(32%)", offset: 0.56 },
+      { transform: "translateY(32%)", offset: 0.61 },
     ]);
     track(scene.querySelector(".lunar"), [
-      { transform: "translateY(32%)", offset: 0.38, easing: "ease-in-out" },
-      { transform: "translateY(0)", offset: 0.92 },
+      { transform: "translateY(32%)", offset: 0.26, easing: "ease-in-out" },
+      { transform: "translateY(0)", offset: 0.84 },
     ]);
     track(flock, [
       { opacity: 1, offset: 0.12, easing: "ease-in-out" },
@@ -252,16 +236,10 @@
 
   function clearScene() {
     waitingForPrint = false;
-    nextPrint = null;
     for (const animation of tracks) animation.cancel();
     tracks.length = 0;
     root.classList.remove("turning");
     sync();
-  }
-
-  function settle() {
-    showStill(isNight);
-    clearScene();
   }
 
   function stopMotion() {
@@ -285,7 +263,7 @@
       if (tracks[0] !== first) return;
       if (isNight === dark) delete root.dataset.printError;
       waitingForPrint = false;
-      if (first.playState === "paused") tracks.forEach((a) => a.play());
+      if (!paused && first.playState === "paused") tracks.forEach((a) => a.play());
     } catch {
       if (tracks[0] === first) {
         showStill(isNight, isNight === dark ? image : undefined);
@@ -297,30 +275,33 @@
     }
   }
 
+  // reverse(), not a negative playbackRate: Chrome renders the latter
+  // at time zero when a running animation changes direction.
   function transition(dark) {
     if (reduced.matches || paused || document.hidden || root.hasAttribute("data-print-error")) return stopMotion();
     if (!tracks.length) {
       if (dark === root.classList.contains("dark")) return sync();
-      nextPrint ||= loadPrint(dark);
+      const image = loadPrint(dark);
       root.classList.add("turning");
       buildScene();
       for (const animation of tracks) animation.currentTime = dark ? 0 : duration;
-      tracks[0].onfinish = settle;
-      prepareFade(nextPrint, dark);
+      tracks[0].onfinish = stopMotion;
+      prepareFade(image, dark);
+    } else if (waitingForPrint) {
+      return stopMotion();
     }
     sync();
-    if (tracks[0].currentTime === (dark ? duration : 0)) return settle();
+    if (tracks[0].currentTime === (dark ? duration : 0)) return stopMotion();
     for (const animation of tracks) {
-      animation.playbackRate = dark ? 1 : -1;
-      if (waitingForPrint && dark !== root.classList.contains("dark")) animation.pause();
-      else animation.play();
+      if (animation.playbackRate !== (dark ? 1 : -1)) animation.reverse();
+      animation.play();
     }
   }
   switchLight = transition;
   syncMotion = sync;
 
   function updateMotion() {
-    if (tracks.length && (reduced.matches || paused || document.hidden)) stopMotion();
+    if (tracks.length && (reduced.matches || document.hidden)) stopMotion();
     else sync();
   }
   document.addEventListener("visibilitychange", updateMotion);
@@ -333,7 +314,8 @@
     const x = (event.clientX - bounds.left) / bounds.width;
     const y = (event.clientY - bounds.top) / bounds.height;
     if (x < 0.045 || x > 0.955 || y < 0.65 || y > 0.91) return;
-    water.style.setProperty("--spot", `${x * 100}% ${Math.max(67, Math.min(y * 100, 85))}%`);
+    water.style.setProperty("--x", `${x * 100}%`);
+    water.style.setProperty("--y", `${Math.max(67, Math.min(y * 100, 85))}%`);
     // A long sweep starts the next glint from the current water, without a flash.
     if (shine?.playState === "running" && shine.currentTime < 600) return;
     const current = getComputedStyle(water);
@@ -341,7 +323,7 @@
     shine?.cancel();
     water.style.filter = root.classList.contains("dark")
       ? "brightness(1.8) saturate(1.16)"
-      : "brightness(1.29) saturate(1.3)";
+      : "brightness(1.6) saturate(1.45)";
     shine = water.animate(
       [
         start,
