@@ -34,17 +34,19 @@ test("day, projects, night, and keyboard return", async (t) => {
   await page.goto(home);
   const visible = (selector) => page.locator(selector).isVisible();
   const evidence = page.locator("#work article a");
-  assert.equal(await evidence.count(), 3);
+  assert.equal(await evidence.count(), 4);
   const sources = [
     "about.fb.com/news/",
     "patents.google.com/patent/US11527237B1",
     "github.com/pytorch/executorch/pull/13801",
+    "scholar.google.com/citations?user=FmUMSXcAAAAJ",
   ];
   for (const [i, source] of sources.entries()) {
     assert.ok(await evidence.nth(i).isVisible(), "Work sources are one click away");
     assert.ok((await evidence.nth(i).getAttribute("href")).startsWith("https://" + source));
   }
   assert.equal(await visible("#projects"), false);
+  assert.ok(await visible('footer a[href^="https://scholar.google.com/citations?user=FmUMSXcAAAAJ"]'));
   assert.equal(await page.locator('a[href="mailto:hi@nitinjain.me"]').count(), 2);
   assert.equal(
     requests.some((url) => url.includes("rainier-night")),
@@ -69,6 +71,16 @@ test("day, projects, night, and keyboard return", async (t) => {
   await page.getByText("Back to day", { exact: true }).click();
   assert.ok(await visible("#work"));
   assert.ok(await visible('.tabs a[href="#work"]:focus'));
+  await page.goBack();
+  await page.locator("#piano[open] .more").waitFor({ state: "visible" });
+  assert.ok(await visible('#ideas .tease:focus'), "Back restores Back to day inside the open piano view");
+  await page.goForward();
+  await page.locator("#work").waitFor({ state: "visible" });
+  assert.ok(await visible('.tabs a[href="#work"]:focus'), "Forward restores the Selected work tab");
+  await page.locator('a[href="#piano"]').press("Enter");
+  await page.goBack();
+  await page.locator("#work").waitFor({ state: "visible" });
+  assert.ok(await visible('a[href="#piano"]:focus'), "Back to the same work URL restores After hours");
   await page.goto(home + "#projects");
   await page.locator("#projects").waitFor({ state: "visible" });
   await page.locator('a[href="#piano"]').press("Enter");
@@ -134,7 +146,17 @@ test("day, projects, night, and keyboard return", async (t) => {
   await direct.goto(home + "#night");
   assert.equal(images.length, 1, "Only the requested illustration should load");
   assert.match(images[0], /rainier-night-mobile\.webp$/);
+  // Let Chrome finish focusing the initial fragment before sending the first key.
+  await direct.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0);
   assert.equal(await direct.evaluate(() => window.scrollY), 0);
+  await direct.locator("#ideas .tease").press("Enter");
+  assert.ok(await direct.locator("#work").isVisible());
+  await direct.goBack();
+  await direct.locator("#questions").waitFor({ state: "visible" });
+  assert.ok(await direct.locator('#ideas .tease:focus').isVisible(), "Back restores the link on a direct Night visit");
+  await direct.goForward();
+  await direct.locator("#work").waitFor({ state: "visible" });
+  assert.ok(await direct.locator('.tabs a[href="#work"]:focus').isVisible(), "Forward restores the work tab from Night");
   for (const hash of ["#work", "#about", "#projects", "#resume", "#contact"]) {
     await direct.goto(home + hash);
     await direct.locator(hash).waitFor({ state: "visible" });
@@ -172,7 +194,10 @@ test("day, projects, night, and keyboard return", async (t) => {
       id,
     );
   }
-  assert.equal(await plain.locator(".takes-copy").isVisible(), false);
+  await plain.locator("#piano summary").click();
+  await plain.locator("#piano .more p").last().waitFor({ state: "visible" });
+  assert.match(await plain.locator("#piano .more").innerText(), /160 milliseconds/);
+  assert.equal(await plain.locator(".takes").isVisible(), false);
   const production = await portfolioPage(browser, {}, null, "https://nitinjain.me/");
   const external = [];
   production.on("request", (request) => {
@@ -183,19 +208,112 @@ test("day, projects, night, and keyboard return", async (t) => {
   await production.waitForTimeout(300);
   const trackers = external.filter((url) => /googletagmanager\.com|google-analytics\.com/.test(url));
   assert.deepEqual(trackers, [], "Google Analytics should stay removed");
-  const saver = await portfolioPage(browser, { viewport: { width: 390, height: 844 } });
+  // On a tall tablet, changing views or opening an answer must not move
+  // the title or the landscape.
+  const tablet = await portfolioPage(browser, { viewport: { width: 768, height: 1024 }, reducedMotion: "reduce" });
+  await tablet.goto(home);
+  const sceneTop = () => tablet.locator("figure").evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const anchored = await sceneTop();
+  const ink = () => tablet.locator(".bio:visible").evaluate((el) => getComputedStyle(el).color);
+  const dayInk = await ink();
+  await tablet.locator('.modes a[href="#night"]').click();
+  assert.equal(await sceneTop(), anchored);
+  await tablet.locator("#piano summary").click();
+  assert.equal(await sceneTop(), anchored);
+  await tablet.emulateMedia({ media: "print" });
+  assert.equal(await ink(), dayInk, "Print Night in dark ink with background graphics disabled");
+  assert.ok(await tablet.locator("details .more").evaluateAll((answers) =>
+    answers.every((answer) => answer.checkVisibility() && answer.parentElement.offsetHeight >= answer.offsetHeight)),
+    "Print every answer even when its question is collapsed");
+  await tablet.emulateMedia({ media: "screen" });
+  assert.equal(await tablet.locator("details[open]").count(), 1);
+  await tablet.setViewportSize({ width: 320, height: 568 });
+  await tablet.locator('.modes a[href="#day"]').press("Enter");
+  assert.ok(await tablet.locator('.tabs a[href="#work"]:focus').isVisible(), "Work starts at the tab on a short screen");
+  await tablet.keyboard.press("Tab");
+  assert.ok(await tablet.locator('.tabs a[href="#projects"]:focus').isVisible());
+  for (const [width, height] of [[568, 320], [740, 360], [844, 390]]) {
+    await tablet.setViewportSize({ width, height });
+    await tablet.goto(home);
+    await tablet.locator('.modes a[href="#night"]').click();
+    const scene = await tablet.locator("figure").boundingBox();
+    const row = await tablet.locator("#piano summary").boundingBox();
+    assert.ok(scene.y + scene.height * 0.14 >= 0, "Sky clipped after selecting Questions at " + width);
+    assert.ok(row.y + row.height <= height + 1, "First question is in view at " + width);
+  }
+  const saver = await portfolioPage(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  const saverPrints = [];
+  saver.on("request", (r) => {
+    if (r.url().includes("rainier-")) saverPrints.push(r.url().split("/").pop());
+  });
   await saver.addInitScript(() => Object.defineProperty(navigator.connection, "saveData", { value: true }));
   await saver.goto(home);
   await saver.getByRole("button", { name: "Resume animation" }).waitFor();
   assert.ok(await saver.locator("figure").evaluate((el) =>
     el.getAnimations({ subtree: true }).every((a) => a.playState === "paused")));
   await saver.getByRole("button", { name: "Switch to Night" }).click();
-  await saver.waitForSelector("html.night.dark:not(.turning)");
+  await saver.waitForSelector("html.night.dark:not(.turning, [data-print-error])");
+  assert.deepEqual(saverPrints, ["rainier-day.webp", "rainier-night.webp"]);
+  const legacy = await portfolioPage(browser);
+  await legacy.addInitScript(() => {
+    delete CSS.registerProperty;
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...args) => !args[0].includes("::details-content") && supports(...args);
+  });
+  const script = legacy.waitForResponse(/rainier\.js/);
+  await legacy.goto(home);
+  await (await script).finished();
+  await legacy.locator('.modes a[href="#night"]').click();
+  assert.ok(await legacy.locator("#ideas").isVisible());
+  assert.equal(await legacy.locator("html.turning").count(), 0, "Skip dusk without typed color support");
+  await legacy.locator("#piano summary").click();
+  await legacy.evaluate(() => {
+    window.addEventListener("beforeprint", () => {
+      window.printed = document.querySelectorAll("details[open]").length;
+    });
+  });
+  await legacy.pdf();
+  assert.equal(await legacy.evaluate(() => window.printed), 3, "Expand answers without ::details-content");
+  assert.equal(await legacy.locator("details[open]").count(), 1);
+  assert.ok(await legacy.locator("#piano[open]").isVisible());
+});
+
+test("wide Retina tablets load one full-resolution print and dusk changes gradually", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  const prints = [];
+  const page = await portfolioPage(browser, {
+    viewport: { width: 850, height: 1024 }, deviceScaleFactor: 2,
+  }, (file) => { if (file.includes("rainier-")) prints.push(file); });
+  await page.goto(home);
+  await page.waitForSelector(".sky-switch");
+  assert.deepEqual(prints, ["images/rainier-day@2x.webp"]);
+  await page.locator(".sky-switch").click();
+  await page.waitForSelector("html.turning");
+  const maxStep = await page.evaluate(() => {
+    const [paper] = document.body.getAnimations();
+    const style = getComputedStyle(document.body);
+    paper.pause();
+    let last, peak = 0;
+    for (let ms = 0; ms <= 2000; ms += 17) {
+      paper.currentTime = ms;
+      const red = Number(style.backgroundColor.match(/\d+/)[0]);
+      if (last !== undefined) peak = Math.max(peak, Math.abs(red - last));
+      last = red;
+    }
+    return peak;
+  });
+  assert.ok(maxStep <= 10, "Paper changed by " + maxStep + " red levels in one frame");
 });
 
 test("piano takes play only on request and stop on close or navigation", async (t) => {
   const browser = await chromium.launch({ channel: "chrome" });
   t.after(() => browser.close());
+  const silent = await portfolioPage(browser, { reducedMotion: "reduce" });
+  await silent.addInitScript(() => { window.AudioContext = undefined; });
+  await silent.goto(home + "#piano");
+  assert.match(await silent.locator("#piano .more").innerText(), /160 milliseconds/);
+  assert.equal(await silent.locator(".takes").isVisible(), false);
   const page = await portfolioPage(browser, { reducedMotion: "reduce" });
   await page.addInitScript(() => {
     window.starts = [];
@@ -206,6 +324,24 @@ test("piano takes play only on request and stop on close or navigation", async (
     };
   });
   await page.goto(home + "#piano");
+  const spacing = await page.addStyleTag({ content:
+    "* { line-height: 1.5 !important; word-spacing: .16em !important; letter-spacing: .12em !important }",
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  const bounds = await page.locator(".takes button").evaluateAll((buttons) => buttons.map((button) => {
+    const staff = button.querySelector("svg").getBoundingClientRect();
+    return [staff.left, staff.right, button.getBoundingClientRect().right];
+  }));
+  for (const [, right, edge] of bounds) assert.ok(right <= edge, "Piano staff exceeds its button by " + (right - edge));
+  assert.deepEqual(bounds[0], bounds[1], "Text spacing keeps the two scores aligned");
+  await spacing.evaluate((el) => el.remove());
+  for (const width of [320, 390, 640, 641, 700, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [a, b] = await page.locator(".takes svg").evaluateAll((staves) =>
+      staves.map((el) => el.getBoundingClientRect().toJSON()));
+    assert.equal(a.width, b.width, "Piano scores have the same scale at " + width);
+    if (a.y !== b.y) assert.equal(a.x, b.x, "Stacked piano scores line up at " + width);
+  }
   assert.deepEqual(await page.evaluate(() => window.starts), []);
   const pressed = page.locator('.takes [aria-label^="Stop"]');
   await page.getByRole("button", { name: "Play even timing" }).press("Enter");
@@ -246,7 +382,54 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   await tap(0.55, 0.74);
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".surface")).opacity) > 0.5);
   await tap(0.65, 0.25);
+  await page.waitForSelector("html.turning");
+  // Hold dawn where only the top of the sun shows above the ridge.
+  await page.evaluate(async () => {
+    const tracks = document.getAnimations().filter((a) => a.effect.getTiming().duration === 2000);
+    for (const a of tracks) a.pause();
+    await Promise.all(tracks.map((a) => a.ready));
+    for (const a of tracks) a.currentTime = 700;
+  });
+  await tap(0.68, 0.40);
+  assert.ok(await page.locator("#ideas").isVisible(), "Tapping the rising sun reverses dawn");
+  await page.waitForSelector("html.night.dark:not(.turning)");
+  await tap(0.65, 0.25);
   await page.waitForSelector("html:not(.night, .dark, .turning)");
+  // The rendered heading, active hit targets and accessible view change together.
+  await page.locator('.modes a[href="#night"]').click();
+  await page.waitForSelector("html.turning");
+  assert.equal(await page.locator(".heading:visible").count(), 1, "One visible destination during dusk");
+  assert.ok(await page.locator("#ideas .heading").isVisible());
+  await page.waitForTimeout(300);
+  await page.locator('.modes a[href="#day"]').click();
+  assert.equal(await page.locator(".heading:visible").count(), 1);
+  assert.ok(await page.locator("#work").isVisible());
+  await page.waitForSelector("html:not(.night, .dark, .turning)");
+  // A late reversal, after the title and biography have changed, also retreats.
+  await page.locator('.modes a[href="#night"]').click();
+  await page.waitForTimeout(1500);
+  await page.locator('.modes a[href="#day"]').click();
+  assert.equal(await page.locator(".bio:visible").count(), 1);
+  assert.ok(await page.locator(".bio.by-day").isVisible());
+  // State assertions missed Chrome rendering reversed animations at time
+  // zero, so check a rendered margin pixel: night should still cover it.
+  const frame = (await page.screenshot()).toString("base64");
+  const margin = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + data;
+    await image.decode();
+    const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    return Array.from(ctx.getImageData(3, Math.floor(image.height / 2), 1, 1).data.slice(0, 3));
+  }, frame);
+  assert.ok(margin[0] < 75 && margin[2] > margin[0], "A late reversal should still show blue night paper");
+  await page.waitForSelector("html:not(.night, .dark, .turning)");
+  assert.ok(await page.locator("#work").isVisible());
+  // Reading an answer should not interrupt the changing light.
+  await page.locator('.modes a[href="#night"]').click();
+  await page.locator("#piano summary").click();
+  await page.locator("html.turning #piano[open] .more").waitFor({ state: "visible", timeout: 1500 });
+  await page.locator("html.night.dark #piano[open] .more").waitFor({ state: "visible" });
 });
 
 test("Rainier changes light and a moving pointer disturbs only the lake", async (t) => {
@@ -267,6 +450,22 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     () => document.querySelector(".passage")?.getAnimations()[0]?.playState === "running",
   );
   assert.deepEqual(prints, ["rainier-day.webp"]);
+  const pause = scene.locator(".motion-toggle");
+  await page.keyboard.press("Tab");
+  await pause.focus();
+  const focus = await pause.evaluate((button) => {
+    const bounds = button.parentElement.getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return {
+      visible: button.matches(":focus-visible") && style.opacity === "1",
+      clearOfFade: rect.right <= bounds.x + bounds.width * 0.92 + 0.1 &&
+        rect.bottom <= bounds.y + bounds.height * 0.97 + 0.1,
+      clearOfLabel: parseFloat(getComputedStyle(button, "::after").bottom) >= rect.height,
+    };
+  });
+  assert.deepEqual(focus, { visible: true, clearOfFade: true, clearOfLabel: true });
+  await pause.blur();
   for (const mode of ["day", "night"]) {
     if (mode === "night") {
       await page.getByRole("button", { name: "Switch to Night" }).click();
@@ -282,6 +481,14 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
       await page.waitForFunction(
         () => Number(getComputedStyle(document.querySelector(".afterglow")).opacity) > 0.6,
       );
+      await pause.click();
+      const paper = () => page.evaluate(() => document.body.getAnimations()[0]?.currentTime);
+      await page.evaluate(() => Promise.all(document.body.getAnimations().map((a) => a.ready)));
+      const held = await paper();
+      assert.ok(held > 0 && held < 2000, "Pause should hold the current light");
+      await page.waitForTimeout(100);
+      assert.equal(await paper(), held);
+      await pause.click();
       await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
       assert.equal(await scene.locator(".afterglow").evaluate((el) => getComputedStyle(el).opacity), "0");
       assert.deepEqual(prints, ["rainier-day.webp", "rainier-night.webp"]);
@@ -397,13 +604,17 @@ test("mobile loads one print and navigation works while the second is pending", 
   assert.ok(await page.locator("#work").isVisible());
   await questions.click();
   assert.equal(await page.locator('[role="status"]').textContent(), "Questions I’m exploring");
-  await page.locator("#piano summary").press("Enter");
-  await page.locator("#piano[open] .more").waitFor({ state: "visible" });
   const fadeOnHold = () =>
     document.body
       .getAnimations({ subtree: true })
-      .some((a) => a.effect.target === document.querySelector(".night-paper") && a.playState === "paused");
+      .some((a) => a.effect.target === document.querySelector(".solar") && a.playState === "paused");
   await page.waitForFunction(fadeOnHold);
+  assert.equal(await page.locator(".heading:visible").count(), 1, "Stalled sunset must not paint stale work links");
+  const row = page.locator("#piano summary");
+  assert.ok(await row.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width - 14, r.y + r.height / 2));
+  }));
   // Reverse twice while the night print is pending. It must not expose an empty layer.
   await page.evaluate(() => {
     document.querySelector('.modes a[href="#day"]').click();
@@ -446,7 +657,12 @@ test("a blocked font and a late print do not prevent night motion", async (t) =>
   const pending = new Promise((resolve) => {
     finish = resolve;
   });
-  const page = await portfolioPage(browser, { reducedMotion: "no-preference" }, (file) => {
+  let finishItalic;
+  const italic = new Promise((resolve) => { finishItalic = resolve; });
+  const page = await portfolioPage(browser, {
+    viewport: { width: 768, height: 1024 }, reducedMotion: "no-preference",
+  }, (file) => {
+    if (file.endsWith("sound-italic.woff2")) return italic;
     if (file.endsWith(".woff2") || file.includes("rainier-night")) return pending;
   });
   await page.goto(home, { waitUntil: "domcontentloaded" });
@@ -457,7 +673,15 @@ test("a blocked font and a late print do not prevent night motion", async (t) =>
   assert.ok(await page.locator(".fallback").isVisible());
   await page.locator(".motion-toggle").waitFor({ timeout: 6000 });
   assert.ok(await page.locator(".fallback").isVisible());
+  const sceneTop = () => page.locator("figure").evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const before = await sceneTop();
   finish();
+  await page.evaluate(() => document.fonts.load("64px Sound"));
+  const partial = await sceneTop();
+  finishItalic();
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(partial, before, "A delayed italic name must not move the landscape");
+  assert.equal(await sceneTop(), before, "Late fonts should not move Rainier on a tablet");
   await page.locator("html.dark .starlight").waitFor();
   await page.waitForFunction(
     () => document.querySelector(".stars circle").getAnimations()[0].playState === "running",
@@ -492,9 +716,20 @@ test("failed artwork keeps the requested theme and a recovery restores the print
   await page.locator('.modes a[href="#night"]').click();
   await page.waitForSelector("html.night.dark:not(.turning, [data-print-error])");
   assert.ok(await page.locator(".starlight").isVisible());
+  await page.goto(home);
+  await page.waitForSelector(".sky-switch");
+  await page.route("**/rainier-night*.webp", (r) => r.abort(), { times: 1 });
+  const failed = page.waitForEvent("requestfailed", (r) => r.url().includes("rainier-night"));
+  const night = page.locator('.modes a[href="#night"]');
+  await night.hover();
+  await failed;
+  await page.waitForFunction(() => prints.size === 1);
+  await night.click();
+  await page.waitForSelector("html.night.dark:not(.turning)");
+  assert.ok(await page.locator(".starlight").isVisible(), "Retry a failed hover preload on activation");
 });
 
-test("lossless sunset frames keep the title legible in both directions", async (t) => {
+test("lossless sunset frames keep the title, biography and heading legible in both directions", async (t) => {
   const browser = await chromium.launch({ channel: "chrome" });
   t.after(() => browser.close());
   const page = await portfolioPage(browser, {
@@ -513,6 +748,7 @@ test("lossless sunset frames keep the title legible in both directions", async (
     format: "png", everyNthFrame: 2, maxWidth: 390, maxHeight: 844,
   });
   await page.locator(".sky-switch").click();
+  await page.waitForSelector("html.turning");
   await page.waitForSelector("html.night.dark:not(.turning)");
   const sunsetFrames = frames.length;
   await page.locator(".sky-switch").click();
@@ -521,11 +757,14 @@ test("lossless sunset frames keep the title legible in both directions", async (
   assert.ok(sunsetFrames >= 15 && frames.length - sunsetFrames >= 15, "Both transitions should supply rendered frames");
   const result = await page.evaluate(async (frames) => {
     const ctx = new OffscreenCanvas(390, 844).getContext("2d", { willReadFrequently: true });
-    const papers = [[251, 249, 245], [21, 31, 41]];
-    const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
     const lum = (rgb) => rgb.reduce((s, v, i) =>
       s + [0.2126, 0.7152, 0.0722][i] * (v <= 10.314 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
-    let minimum = Infinity, graySamples = 0;
+    let minimum = Infinity, seam = 0;
+    const scene = document.querySelector("figure").getBoundingClientRect();
+    const regions = [".intro h1", ".biography", ".heading"].map((selector) => {
+      const { left, top, right, bottom } = document.querySelector(selector).getBoundingClientRect();
+      return [Math.ceil(left), Math.ceil(top), Math.floor(right), Math.floor(bottom)];
+    });
     for (const frame of frames) {
       const image = new Image();
       image.src = "data:image/png;base64," + frame;
@@ -533,27 +772,22 @@ test("lossless sunset frames keep the title legible in both directions", async (
       ctx.drawImage(image, 0, 0);
       const data = ctx.getImageData(0, 0, 390, 844).data;
       const pixel = (x, y) => Array.from(data.slice((y * 390 + x) * 4, (y * 390 + x) * 4 + 3));
-      // Sample the two clear margins to locate the moving boundary.
-      const front = (x) => {
-        for (let y = 0; y < 844; y++) if (distance(pixel(x, y), papers[1]) < 8) return y;
-        return 844;
-      };
-      const left = front(3), right = front(387), zones = [{ max: 1, ink: false }, { max: 1, ink: false }];
-      for (const x of [3, 387]) for (const y of [80, 160, 260, 340, 600, 780]) {
-        if (Math.min(...papers.map((p) => distance(p, pixel(x, y)))) > 8) graySamples++;
+      const margin = pixel(3, 2);
+      const paper = lum(margin) + 0.05;
+      // Blank sky just inside the feathered edge should match the page.
+      const sky = pixel(Math.round(scene.x + scene.width / 2), Math.round(scene.y + scene.height * 0.07));
+      seam = Math.max(seam, ...sky.map((channel, i) => Math.abs(channel - margin[i])));
+      for (const [left, top, right, bottom] of regions) {
+        let best = 1;
+        for (let y = top; y < bottom; y += 2) for (let x = left; x < right; x += 2) {
+          const ink = lum(pixel(x, y)) + 0.05;
+          best = Math.max(best, ink / paper, paper / ink);
+        }
+        minimum = Math.min(minimum, best);
       }
-      for (let y = 100; y < 144; y++) for (let x = 22; x < 190; x++) {
-        const boundary = left + (right - left) * (x - 3) / 384;
-        if (Math.abs(y - boundary) < 6) continue;
-        const zone = y >= boundary ? 1 : 0, rgb = pixel(x, y), paper = lum(papers[zone]), ink = lum(rgb);
-        zones[zone].max = Math.max(zones[zone].max, (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05));
-        if (distance(rgb, papers[zone]) > 30) zones[zone].ink = true;
-      }
-      if (!zones.some((z) => z.ink)) minimum = 1;
-      for (const zone of zones) if (zone.ink) minimum = Math.min(minimum, zone.max);
     }
-    return { minimum, graySamples };
+    return { minimum, seam };
   }, frames);
-  assert.ok(result.minimum >= 4.5, "Rendered title contrast fell to " + result.minimum.toFixed(2) + ":1");
-  assert.ok(result.graySamples <= frames.length * 2, "The transition should keep both palettes clear");
+  assert.ok(result.minimum >= 4.5, "Rendered contrast fell to " + result.minimum.toFixed(2) + ":1");
+  assert.ok(result.seam <= 5, "Sky diverged from the page by " + result.seam + " color levels");
 });

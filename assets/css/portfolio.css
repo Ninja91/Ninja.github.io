@@ -1,5 +1,3 @@
-/* Rainier in two woodblock prints. STIX titles and Lato text share a page
-   with the landscape. Small vermilion details echo the sun across the work. */
 @font-face {
   font-family: Sound;
   src: url("../webfonts/sound.woff2") format("woff2");
@@ -16,9 +14,21 @@
   src: url("../webfonts/shore.woff2") format("woff2");
   font-display: swap;
 }
+@font-face {
+  font-family: ShoreFallback;
+  src: local(Arial);
+  size-adjust: 97.5%;
+}
+/* Interpolate the inks with the paper, except at the contrast crossover. */
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #212626; }
+@property --copy { syntax: "<color>"; inherits: true; initial-value: #3f4746; }
+@property --quiet { syntax: "<color>"; inherits: true; initial-value: #616764; }
+@property --signal { syntax: "<color>"; inherits: true; initial-value: #b33e1a; }
+@property --light { syntax: "<color>"; inherits: true; initial-value: #e45126; }
+@property --night-opacity { syntax: "<number>"; inherits: true; initial-value: 0; }
 :root {
-  --serif: Sound, Georgia, serif;
-  --sans: Shore, Arial, sans-serif;
+  --serif: Sound, "Times New Roman", Georgia, serif;
+  --sans: Shore, ShoreFallback, Arial, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -74,47 +84,26 @@ body {
   --quiet: #616764;
   --line: #2428222b;
   --signal: #b33e1a;
-  position: relative;
-  isolation: isolate;
-  min-height: 100vh;
-  background: #fbf9f5;
-  color: var(--ink);
   --paper: #fbf9f5;
   --light: #e45126;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
 }
-.dark body {
-  --paper: #151f29;
-  --light: #ffdc9d;
-  --ink: #fff8eb;
-  --copy: #d7dfe5;
-  --quiet: #acb9c4;
-  --line: #e0ecff35;
-  --signal: #ffdc9d;
-  color-scheme: dark;
+@media screen {
+  .dark body {
+    --paper: #151f29;
+    --light: #ffdc9d;
+    --ink: #fff8eb;
+    --copy: #d7dfe5;
+    --quiet: #acb9c4;
+    --line: #e0ecff35;
+    --signal: #ffdc9d;
+    color-scheme: dark;
+  }
 }
-html { background: #fbf9f5; }
-.night-paper {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: #151f29;
-  clip-path: circle(0);
-  pointer-events: none;
-}
-.dark .night-paper { clip-path: none; }
-.turning :is(header, .intro > div, #archive, #ideas, footer) {
-  color: white;
-  --ink: white;
-  --copy: #e0e0e0;
-  --quiet: #bbbbbb;
-  --signal: #fadeaa;
-  --light: #fadeaa;
-  --line: #ffffff33;
-  mix-blend-mode: difference;
-}
-.turning figure button {
-  color: white;
-  mix-blend-mode: difference;
+.turning body {
+  --line: color-mix(in srgb, currentColor 19%, transparent);
 }
 figure {
   background: #fbf9f5;
@@ -133,7 +122,12 @@ figure {
   width: 89%;
   margin: auto;
   padding: clamp(16px, 3vw, 36px) 0 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
 }
+/* Spare height goes below the content, so the landscape never moves. */
+footer { margin-top: auto; }
 svg {
   display: block;
   width: 1.12em;
@@ -222,11 +216,6 @@ header,
   gap: 10px;
   letter-spacing: 0.01em;
 }
-time {
-  font-variant-numeric: tabular-nums;
-  color: var(--quiet);
-  font-size: 0.92em;
-}
 .modes {
   gap: 24px;
 }
@@ -278,6 +267,7 @@ h1 {
 .night h1 span {
   font-style: italic;
   letter-spacing: -0.055em;
+  vertical-align: top;
 }
 .bio {
   font-size: clamp(16px, 1.75vw, 20px);
@@ -288,6 +278,7 @@ h1 {
   letter-spacing: -0.012em;
 }
 .availability {
+  text-wrap: balance;
   margin-top: 16px;
   color: var(--copy);
 }
@@ -296,7 +287,6 @@ h1 {
 }
 .actions a:first-child {
   color: var(--signal);
-  font-weight: 600;
 }
 .actions a:first-child span {
   border-bottom: 1px solid currentColor;
@@ -356,48 +346,57 @@ html:not(.dark, .turning) .night-field,
 html.dark:not(.turning) .daylight {
   display: none;
 }
-.daylight,
-.surface {
-  --print: url("../../images/rainier-day.webp");
-  --retina: url("../../images/rainier-day@2x.webp");
+/* Literal URLs keep Chrome from requesting the prints again on style changes. */
+.daylight, .surface {
+  background-image: url("../../images/rainier-day.webp");
+  background-image: image-set(url("../../images/rainier-day.webp") 1x, url("../../images/rainier-day@2x.webp") 2x);
 }
-.starlight,
-.dark .surface {
-  --print: url("../../images/rainier-night.webp");
-  --retina: url("../../images/rainier-night@2x.webp");
+.starlight, .dark .surface {
+  background-image: url("../../images/rainier-night.webp");
+  background-image: image-set(url("../../images/rainier-night.webp") 1x, url("../../images/rainier-night@2x.webp") 2x);
 }
-@media (max-width: 850px) {
-  .daylight,
-  .surface {
-    --retina: url("../../images/rainier-day-mobile.webp");
+@media (max-width: 770px) {
+  .daylight, .surface {
+    background-image: image-set(url("../../images/rainier-day.webp") 1x, url("../../images/rainier-day-mobile.webp") 2x, url("../../images/rainier-day@2x.webp") 3x);
   }
-  .starlight,
-  .dark .surface {
-    --retina: url("../../images/rainier-night-mobile.webp");
+  .starlight, .dark .surface {
+    background-image: image-set(url("../../images/rainier-night.webp") 1x, url("../../images/rainier-night-mobile.webp") 2x, url("../../images/rainier-night@2x.webp") 3x);
   }
 }
-.plate,
-.surface {
-  background-image: var(--print);
-  background-image: image-set(var(--print) 1x, var(--retina) 2x);
-}
+.save-data :is(.daylight, .surface) { background-image: url("../../images/rainier-day.webp"); }
+.save-data .starlight, .save-data.dark .surface { background-image: url("../../images/rainier-night.webp"); }
 .surface {
   opacity: 0;
   clip-path: inset(65.2% 0 8%);
   mask-image:
-    radial-gradient(ellipse 14% 5.1% at var(--spot, 68% 75%), black 12%, transparent 100%),
+    radial-gradient(ellipse var(--glint, 19% 6.5%) at var(--x) var(--y), black 22%, transparent 100%),
     url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAALeCAQAAADB67PRAAAArElEQVR42u2VwQ0DIQwER9sBLdAC3aaFtHAtUMJRwlGC80CLOOWUdx5II2Th9drmA4HYbDabzX+SRBLZcfFNF504iXiqqkQMjUiOG3ERIdriEOIQjThFFRCnSOIQWaThNnxsnq0fqWplEtUTdvEWRXTiEm+XZ/HyOnjCLIo7DofmbLamiEYUv8N65kU/J8SXzGWXvvMFWAqLg7Fs+8q2uxt3/6lMT+a/YH/Edz6BS1E1/D26LAAAAABJRU5ErkJggg==);
   mask-size: 100% 100%;
   mask-composite: intersect;
 }
+.dark .surface { --glint: 16% 5.1%; }
+.surface::after {
+  content: "";
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 4%;
+  height: 1.5px;
+  transform: translateX(-50%);
+  color: #ad581d;
+  background: currentColor;
+  box-shadow: -8px 4px, 5px -3px, 10px 2px;
+}
+.dark .surface::after { color: #9a8356; }
 .starlight {
   opacity: 1;
 }
 .night-field {
   background: #151f29;
-  clip-path: circle(0);
+  opacity: 0;
 }
-.dark .night-field { clip-path: none; }
+.dark .night-field { opacity: 1; }
+.turning .night-field { opacity: var(--night-opacity); }
 .lake-shift,
 .reflection {
   position: absolute;
@@ -495,13 +494,13 @@ figure button {
 .motion-toggle {
   width: 44px;
   height: 44px;
-  bottom: 4px;
-  right: 6%;
+  bottom: 3%;
+  right: 8%;
   display: grid;
   place-items: center;
   border-radius: 50%;
   outline-offset: -4px;
-  background: radial-gradient(circle closest-side, var(--paper) 64%, var(--line) 65% 69%, transparent 71%);
+  background: radial-gradient(circle closest-side, var(--paper) 35%, transparent 61%);
 }
 .turning .motion-toggle {
   --paper: transparent;
@@ -530,7 +529,6 @@ figure button {
     opacity: 0;
     animation: hint 1.8s ease-out 1.8s;
   }
-  .turning .sky-switch::before,
   figure:has(.paused) .sky-switch::before {
     visibility: hidden;
   }
@@ -539,13 +537,22 @@ figure button {
     to { transform: scale(1.4); opacity: 0; }
   }
 }
+/* Keep the changing sun and moon tappable all the way to the ridge. */
+.turning .sky-switch::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -50%;
+  border-radius: 0;
+  animation: none;
+  opacity: 0;
+}
 .motion-toggle:disabled {
   display: none;
 }
 .motion-toggle::before {
   content: "";
-  width: 6px;
-  height: 12px;
+  width: 5px;
+  height: 11px;
   border-inline: 2px solid;
 }
 .motion-toggle.paused::before,
@@ -564,7 +571,7 @@ figure button:focus-visible::after {
   content: attr(aria-label);
   position: absolute;
   right: 0;
-  bottom: 90%;
+  bottom: 100%;
   width: max-content;
   background: #151f29;
   color: #fff8eb;
@@ -684,6 +691,7 @@ article a:hover {
 article p {
   grid-column: 2;
   margin-top: 2px;
+  max-width: 78ch;
   font-size: clamp(15px, 1.42vw, 16px);
   text-wrap: pretty;
   color: var(--copy);
@@ -703,6 +711,13 @@ summary {
   letter-spacing: -0.014em;
   font-size: clamp(16px, 1.75vw, 20px);
   text-wrap: pretty;
+}
+@media (forced-colors: none) {
+  summary:focus-visible {
+    outline: none;
+    border-radius: 0;
+    box-shadow: inset 0 2px var(--signal), inset 0 -2px var(--signal);
+  }
 }
 summary::-webkit-details-marker {
   display: none;
@@ -751,13 +766,14 @@ summary:hover .plus {
   color: var(--signal);
 }
 .more {
-  margin: -4px 32px 20px calc(40px + clamp(12px, 2vw, 28px));
+  margin: 12px 32px 20px calc(40px + clamp(12px, 2vw, 28px));
   max-width: 61ch;
   color: var(--copy);
   font-size: clamp(15px, 1.56vw, 17px);
   line-height: 1.6;
   text-wrap: pretty;
 }
+.more .evidence { color: var(--signal); }
 .tease {
   width: 100%;
   display: grid;
@@ -767,7 +783,7 @@ summary:hover .plus {
   align-items: center;
 }
 .tease .label {
-  font: 600 11px/1.3 var(--sans);
+  font: 12px/1.3 var(--sans);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   gap: 8px;
@@ -817,9 +833,10 @@ footer > a:hover {
 .takes {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 32px;
+  gap: 0 24px;
   margin: 10px 0;
 }
+.more p + p,
 .takes[hidden] + p {
   margin-top: 12px;
 }
@@ -827,6 +844,8 @@ footer > a:hover {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: min(100%, 16.5em);
+  text-align: left;
   min-height: 44px;
   background: none;
   border: 0;
@@ -848,19 +867,13 @@ footer > a:hover {
   background: currentColor;
 }
 .takes svg {
-  width: 94px;
-  height: 26px;
-  stroke-width: 3;
+  width: min(112px, 39%);
+  height: 36px;
+  stroke-width: 4;
   margin-left: auto;
 }
 .takes path:nth-child(4) {
   stroke: currentColor;
-}
-@media (max-width: 640px) {
-  .takes button {
-    width: min(100%, 258px);
-    text-align: left;
-  }
 }
 .number {
   font: italic 21px var(--serif);
@@ -903,10 +916,10 @@ footer > a:hover {
     width: 90%;
   }
   .intro {
-    grid-template-columns: 49% 51%;
+    grid-template-columns: 44% 56%;
   }
   .bio {
-    max-width: 32ch;
+    max-width: 19em;
   }
   .mast {
     gap: 16px;
@@ -997,7 +1010,7 @@ footer > a:hover {
   figure {
     width: 108%;
     align-self: center;
-    max-width: 428px;
+    max-width: min(408px, 100svh);
     margin: 0;
   }
   .availability {
@@ -1016,9 +1029,6 @@ footer > a:hover {
   .mast {
     gap: 12px;
   }
-  time {
-    display: none;
-  }
   .mark {
     width: 38px;
   }
@@ -1036,7 +1046,7 @@ footer > a:hover {
     grid-column: 3;
   }
   .more {
-    margin: 0 12px 20px 44px;
+    margin: 10px 12px 20px 44px;
   }
   .tease {
     gap: 12px;
@@ -1053,7 +1063,9 @@ footer > a:hover {
     display: block;
   }
   .links {
-    gap: 22px;
+    justify-content: space-between;
+    max-width: 330px;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .tabs {
@@ -1090,9 +1102,7 @@ footer > a:hover {
   .mast {
     gap: 8px;
   }
-  .links {
-    gap: 16px;
-  }
+  .links a { gap: 3px; }
 }
 @media (max-width: 306px) {
   .location {
@@ -1114,4 +1124,26 @@ footer > a:hover {
   .actions {
     gap: 12px;
   }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .intro { margin-bottom: 10px; }
+  summary { min-height: 56px; padding-block: 10px; }
+}
+@media (min-height: 950px) {
+  .intro { margin-block: 52px 48px; }
+  article { padding-block: 22px; }
+  summary { min-height: 90px; }
+  .tease { margin-block: 56px; }
+}
+@media print {
+  .page { display: block; min-height: 0; padding: 0; }
+  .intro { display: block; margin-block: 12px; }
+  h1 { font-size: 42px; }
+  .intro .bio, .more { max-width: none; }
+  figure, .modes, .takes, .tease, .plus, .tabs [aria-current="false"] { display: none; }
+  article, details { break-inside: avoid; }
+  details::details-content { block-size: auto; content-visibility: visible; transition: none; }
+  summary { min-height: 0; padding-block: 10px; }
+  .more { margin-block: 0 10px; }
+  .more a { min-height: 0; }
 }

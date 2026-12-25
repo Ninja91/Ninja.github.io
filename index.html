@@ -16,6 +16,8 @@
       const sharedRoutes = ["#contact", "#resume", "#about", "#socials"];
       const theme = document.querySelector('meta[name="theme-color"]');
       const root = document.documentElement;
+      const saveData = !!navigator.connection?.saveData;
+      root.classList.toggle("save-data", saveData);
       let isNight = nightRoutes.includes(history.state?.portfolioView ?? location.hash);
       function displayLight(night) {
         root.classList.toggle("dark", night);
@@ -45,8 +47,9 @@
       const prints = new Map();
       function loadPrint(night) {
         const name = "images/rainier-" + (night ? "night" : "day");
-        const large = matchMedia("(max-width: 850px)").matches ? "-mobile" : "@2x";
-        const sources = name + ".webp 1x, " + name + large + ".webp 2x";
+        const large = matchMedia("(max-width: 770px)").matches ? "-mobile" : "@2x";
+        const sources = saveData ? name + ".webp" :
+          name + ".webp 1x, " + name + large + ".webp 2x, " + name + "@2x.webp 3x";
         if (prints.has(sources)) return prints.get(sources);
         const image = new Image();
         image.fetchPriority = "high";
@@ -100,7 +103,7 @@
     </script>
   </head>
   <body id="day">
-    <div class="night-paper" aria-hidden="true"></div>
+    <span hidden id="new-tab">Opens in a new tab</span>
     <svg aria-hidden="true" style="display: none">
       <symbol id="mail" viewBox="0 0 24 24">
         <rect x="2.5" y="5" width="19" height="14" rx="2" />
@@ -116,9 +119,15 @@
         />
       </symbol>
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7" /></symbol>
+      <symbol id="staff" viewBox="0 0 100 32">
+        <path opacity=".32" stroke-width=".8" d="M1 4h98M1 9h98M1 14h98M1 19h98M1 24h98"/>
+      </symbol>
       <symbol id="band" viewBox="0 0 40 34">
-        <path d="M4 12C4 1 36 1 36 12v10c0 11-32 11-32 0zm0 0c0 10 32 10 32 0M8 17v8m24-8v8" />
-        <path class="detail" d="M12 24h4l2-3 3 6 2-3h5" />
+        <g transform="rotate(-36 20 17)">
+          <ellipse cx="20" cy="13" rx="16" ry="9"/>
+          <path d="M4 13v8a16 9 0 0 0 32 0v-8M6 17a17 9 0 0 1 28 0M13 6v6m4-7v6m6-6v6m4-5v6"/>
+          <path class="detail" d="M12 25h4l2-2 3 6 2-4h5"/>
+        </g>
       </symbol>
       <symbol id="sound" viewBox="0 0 40 34">
         <path d="M2 15v4m4-8v12m4-17v22m4-15v8m4-12v16m8-16v16m4-11v6m4-10v14m4-9v4" />
@@ -131,9 +140,15 @@
         />
         <rect class="detail" x="15" y="12" width="10" height="10" rx="1" />
       </symbol>
+      <symbol id="graph" viewBox="0 0 40 34">
+        <path d="m11 6 18 5M11 16l18-4M11 18l18 4M11 28l18-5"/>
+        <circle cx="8" cy="5" r="3"/><circle cx="8" cy="17" r="3"/><circle cx="8" cy="29" r="3"/>
+        <g class="detail"><circle cx="32" cy="11" r="3"/><circle cx="32" cy="23" r="3"/></g>
+      </symbol>
       <symbol id="road" viewBox="0 0 40 34">
-        <path d="M2 30 17 13m21 17L23 13M20 14v2m0 4v3m0 5v3M2 13h36" />
-        <path class="detail" d="M12 10a8 8 0 0 1 16 0" />
+        <circle cx="9" cy="24" r="5"/><circle cx="31" cy="24" r="5"/>
+        <path d="M2 21q4-8 14-6l3 7h4q5-5 4-10l-2-6h-5m7 6 4 12M9 24h13"/>
+        <path class="detail" stroke-width="3" d="M6 12h10m12-5h3"/>
       </symbol>
       <symbol id="receipt" viewBox="0 0 40 34">
         <path d="M9 31V3l4 3 4-3 4 3 4-3 5 3v25l-4-3-4 3-4-3-4 3-2-2Z M14 12h11m-11 5h11" />
@@ -153,7 +168,6 @@
           </svg>
           <div class="location">
             <div>Seattle<span>, WA</span></div>
-            <time></time>
           </div>
         </div>
         <nav class="modes" aria-label="Portfolio view">
@@ -178,20 +192,19 @@
                 Meta&nbsp;Neural&nbsp;Band from research to launch.
               </p>
               <p class="by-night bio">
-                I want a local model that learns from my day overnight, then asks me a better question in
-                the morning.
+                While I sleep, could an AI on my own device learn from my day and ask me a better question in the morning?
               </p>
             </div>
             <p class="availability">
-              <span class="by-day">I’m open to collaborations and the right next team.</span>
-              <span class="by-night">ML engineer at Meta. Open to thoughtful teams and collaborations.</span>
+              <span class="by-day">I’d love to collaborate on research or build with your ML team, including as a technical lead or founding engineer.</span>
+              <span class="by-night">I’m an ML engineer at Meta with a Purdue MS in computer science. I’m open to new teams and collaborators.</span>
             </p>
             <div class="actions">
               <a href="mailto:hi@nitinjain.me">
                 <span>Get in touch</span>
                 <svg aria-hidden="true"><use href="#mail" /></svg>
               </a>
-              <a id="resume" href="resume.pdf" target="_blank" rel="noopener">
+              <a id="resume" href="resume.pdf" target="_blank" aria-describedby="new-tab" rel="noopener">
                 Résumé
                 <svg aria-hidden="true"><use href="#out" /></svg>
               </a>
@@ -277,7 +290,7 @@
               <a aria-current="true" href="#work">Selected work</a>
               <a aria-current="false" href="#projects">Projects</a>
             </nav>
-            <a class="navlink" href="https://medium.com/@nitin_jain" target="_blank" rel="noopener">
+            <a class="navlink" href="https://medium.com/@nitin_jain" target="_blank" aria-describedby="new-tab" rel="noopener">
               Writing
               <svg aria-hidden="true"><use href="#out" /></svg>
             </a>
@@ -289,11 +302,11 @@
               <div class="entry-title">
                 <h3>Meta Neural Band</h3><span class="org">ML engineer · <span>2022–present</span></span>
               </div>
-              <p>I designed training and evaluation recipes, benchmarked on a hardware emulator, and shrank weights below 8 bits.</p>
+              <p>The band reads muscle signals at your wrist so you can control your glasses. I&nbsp;built sparse, sub-8-bit gesture and handwriting models to fit its power budget.</p>
               <a
                 href="https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/"
                 aria-label="Launch post for Meta Neural Band"
-                target="_blank"
+                target="_blank" aria-describedby="new-tab"
                 rel="noopener"
               >
                 Launch
@@ -305,14 +318,14 @@
               <div class="entry-title">
                 <h3>Amazon Alexa</h3><span class="org">Senior engineer · <span>2016–2022</span></span>
               </div>
-              <p>I led development of follow-ups to 2× throughput (200+ requests/s) through lazy caching and simpler rules.</p>
+              <p>I led development of Alexa’s follow-up suggestions and helped patent how they’re ranked. Caching and faster rules doubled throughput to 200+ requests per second.</p>
               <a
                 href="https://patents.google.com/patent/US11527237B1/en"
-                aria-label="Dialogue patent, User-system dialog expansion for Alexa"
-                target="_blank"
+                aria-label="US patent, User-system dialog expansion for Alexa"
+                target="_blank" aria-describedby="new-tab"
                 rel="noopener"
               >
-                Dialogue patent
+                US patent
                 <svg aria-hidden="true"><use href="#out" /></svg>
               </a>
             </article>
@@ -321,14 +334,25 @@
               <div class="entry-title">
                 <h3>ExecuTorch on Arm</h3><span class="org">PyTorch contributor</span>
               </div>
-              <p>I added support for <span>16-bit</span> activations and <span>8-bit</span> weights in fully connected layers.</p>
+              <p>I worked with Arm to run fully connected layers on its accelerators. They can now keep <span>16-bit</span> activations while storing each weight in <span>8 bits</span>.</p>
               <a
                 href="https://github.com/pytorch/executorch/pull/13801"
                 aria-label="Code for ExecuTorch on Arm, GitHub pull request 13801"
-                target="_blank"
+                target="_blank" aria-describedby="new-tab"
                 rel="noopener"
               >
                 Code
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
+            </article>
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#graph" /></svg>
+              <div class="entry-title">
+                <h3>Research</h3><span class="org">Purdue · MS in computer science</span>
+              </div>
+              <p>At Purdue, I designed data structures for a 150 GB graph of DNS records. Earlier, I coauthored two papers on numerical methods.</p>
+              <a href="https://scholar.google.com/citations?user=FmUMSXcAAAAJ&amp;hl=en" aria-label="Papers on Google Scholar" target="_blank" aria-describedby="new-tab" rel="noopener">
+                Papers
                 <svg aria-hidden="true"><use href="#out" /></svg>
               </a>
             </article>
@@ -336,23 +360,9 @@
           <div class="list" id="projects">
             <h2>Projects</h2>
             <article>
-              <svg aria-hidden="true" class="pic"><use href="#dialog" /></svg>
-              <div class="entry-title"><h3>Muse in the Wild</h3><span class="org">Example collection</span></div>
-              <p>I collected twelve ways people use a personal AI agent, with prompts you can try.</p>
-              <a
-                href="https://muse.ai/s/muse-in-the-wild-rxi6sexixhxl8xjr"
-                aria-label="Read Muse in the Wild"
-                target="_blank"
-                rel="noopener"
-              >
-                Read
-                <svg aria-hidden="true"><use href="#out" /></svg>
-              </a>
-            </article>
-            <article>
               <svg aria-hidden="true" class="pic"><use href="#road" /></svg>
-              <div class="entry-title"><h3>Bengaluru in motion</h3><span class="org">Data story</span></div>
-              <p>I traced Bengaluru’s growth to 12.3 million vehicles through 23 years of registrations.</p>
+              <div class="entry-title"><h3>Bengaluru in motion</h3><span class="org">Data story · May 2026</span></div>
+              <p>From 2002 to 2025, the city’s fleet grew from 1.7 to 12.3 million vehicles. Two-wheelers still accounted for 67%.</p>
               <a href="projects/bangalore-vehicles/index.html" aria-label="Story of Bengaluru’s vehicles">
                 Story
                 <svg aria-hidden="true"><use href="#arrow" /></svg>
@@ -360,8 +370,8 @@
             </article>
             <article>
               <svg aria-hidden="true" class="pic"><use href="#receipt" /></svg>
-              <div class="entry-title"><h3>Expense Explorer</h3><span class="org">Prototype</span></div>
-              <p>Try Demo to explore a duplicate charge, recurring subscriptions and spending by category. No upload needed.</p>
+              <div class="entry-title"><h3>Expense Explorer</h3><span class="org">Cloud prototype · Jan 2026</span></div>
+              <p>I built a PDF statement reader that flags recurring charges. Try the demo with sample data. Cloud analysis of your own PDF needs TensorLake and Gemini API keys.</p>
               <div class="sources">
                 <a href="projects/expense-explorer/index.html" aria-label="Open Expense Explorer">
                   Open
@@ -370,13 +380,27 @@
                 <a
                   href="https://github.com/Ninja91/ExpenseExplorer"
                   aria-label="Code for Expense Explorer on GitHub"
-                  target="_blank"
+                  target="_blank" aria-describedby="new-tab"
                   rel="noopener"
                 >
                   Code
                   <svg aria-hidden="true"><use href="#out" /></svg>
                 </a>
               </div>
+            </article>
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#dialog" /></svg>
+              <div class="entry-title"><h3>Muse in the Wild</h3><span class="org">Walkthroughs · Oct 2026</span></div>
+              <p>From 58 examples of how people used Muse, a personal AI agent, I chose 12 to walk through with prompts you can try.</p>
+              <a
+                href="https://muse.ai/s/muse-in-the-wild-rxi6sexixhxl8xjr"
+                aria-label="Read Muse in the Wild"
+                target="_blank" aria-describedby="new-tab"
+                rel="noopener"
+              >
+                Read
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
             </article>
           </div>
           <a class="tease" href="#piano">
@@ -393,7 +417,7 @@
         <section class="by-night" id="ideas" aria-label="Open questions">
           <div class="heading">
             <h2>Questions I’m exploring</h2>
-            <a class="navlink" href="https://medium.com/@nitin_jain" target="_blank" rel="noopener">
+            <a class="navlink" href="https://medium.com/@nitin_jain" target="_blank" aria-describedby="new-tab" rel="noopener">
               Writing
               <svg aria-hidden="true"><use href="#out" /></svg>
             </a>
@@ -406,22 +430,30 @@
                 <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
               </summary>
               <div class="more">
-                <p class="takes-copy" hidden>
-                  Two synthesized takes of five notes. In the second, the fourth note arrives 160 milliseconds late.
+                <p>
+                  Five notes, played twice. In the second take, the fourth note arrives 160 milliseconds late.
                 </p>
                 <div class="takes" hidden>
                   <button type="button" aria-label="Play even timing">
                     Even timing
-                    <svg aria-hidden="true" viewBox="0 0 92 24">
-                      <path d="M3 21h6" /><path d="M23 12h6" /><path d="M43 9h6" />
-                      <path d="M63 2h6" /><path d="M83 5h6" />
+                    <svg aria-hidden="true" viewBox="0 0 100 32">
+                      <use href="#staff"/>
+                      <g>
+                        <path d="M7 27.25l3-1.5"/><path d="M28 17.25l3-1.5"/><path d="M49 14.75l3-1.5"/>
+                        <path d="M70 7.25l3-1.5"/><path d="M91 9.75l3-1.5"/>
+                      </g>
+                      <path stroke-width="1" d="M11.5 25.75v-12M32.5 15.75v-12M47.5 14.75v12M68.5 7.25v12M89.5 9.75v12"/>
                     </svg>
                   </button>
                   <button type="button" aria-label="Play late fourth note">
                     Late fourth note
-                    <svg aria-hidden="true" viewBox="0 0 92 24">
-                      <path d="M3 21h6" /><path d="M23 12h6" /><path d="M43 9h6" />
-                      <path d="M71 2h6" /><path d="M83 5h6" />
+                    <svg aria-hidden="true" viewBox="0 0 100 32">
+                      <use href="#staff"/>
+                      <g>
+                        <path d="M7 27.25l3-1.5"/><path d="M28 17.25l3-1.5"/><path d="M49 14.75l3-1.5"/>
+                        <path d="M78 7.25l3-1.5"/><path d="M91 9.75l3-1.5"/>
+                      </g>
+                      <path stroke-width="1" d="M11.5 25.75v-12M32.5 15.75v-12M47.5 14.75v12M76.5 7.25v12M89.5 9.75v12"/>
                     </svg>
                   </button>
                 </div>
@@ -437,10 +469,11 @@
               </summary>
               <div class="more">
                 <p>
-                  I’d like to build a wearable that helps a local model learn from my day overnight. Could it
+                  The Neural Band I helped ship already reads intent from a wrist. I’d like a wearable that helps a local model learn from my day overnight. Could it
                   learn that I think better on walks, then discard the recordings and keep that one
                   observation? How would I correct it if it guessed wrong?
                 </p>
+                <a class="evidence" href="https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/" target="_blank" aria-describedby="new-tab" rel="noopener">Neural Band launch <svg aria-hidden="true"><use href="#out" /></svg></a>
               </div>
             </details>
 
@@ -452,10 +485,13 @@
               </summary>
               <div class="more">
                 <p>
-                  Imagine two researchers circling the same problem in private notebooks. Could their local
-                  models discover the shared question, then ask permission to introduce them without either
-                  notebook leaving its owner’s device?
+                  Suppose we’ve written the same question in our private notebooks. Could our models notice and
+                  ask to introduce us without either notebook leaving its device?
                 </p>
+                <p>
+                  I work on running models locally with ExecuTorch. What’s the least our devices would have to share to find that connection?
+                </p>
+                <a class="evidence" href="https://github.com/pytorch/executorch/pull/13801" target="_blank" aria-describedby="new-tab" rel="noopener">ExecuTorch code <svg aria-hidden="true"><use href="#out" /></svg></a>
               </div>
             </details>
           </div>
@@ -475,15 +511,19 @@
           <svg aria-hidden="true"><use href="#mail" /></svg>
         </a>
         <nav id="socials" class="links" aria-label="Profiles">
-          <a href="https://github.com/Ninja91" target="_blank" rel="noopener">
+          <a href="https://github.com/Ninja91" target="_blank" aria-describedby="new-tab" rel="noopener">
             GitHub
             <svg aria-hidden="true"><use href="#out" /></svg>
           </a>
-          <a href="https://www.linkedin.com/in/nitinajain/" target="_blank" rel="noopener">
+          <a href="https://www.linkedin.com/in/nitinajain/" target="_blank" aria-describedby="new-tab" rel="noopener">
             LinkedIn
             <svg aria-hidden="true"><use href="#out" /></svg>
           </a>
-          <a href="https://x.com/anitinjain" target="_blank" rel="noopener">
+          <a href="https://scholar.google.com/citations?user=FmUMSXcAAAAJ&amp;hl=en" aria-label="Scholar, my research papers on Google Scholar" target="_blank" aria-describedby="new-tab" rel="noopener">
+            Scholar
+            <svg aria-hidden="true"><use href="#out" /></svg>
+          </a>
+          <a href="https://x.com/anitinjain" target="_blank" aria-describedby="new-tab" rel="noopener">
             X
             <svg aria-hidden="true"><use href="#out" /></svg>
           </a>
@@ -506,7 +546,6 @@
       }
       if (window.AudioContext) {
         takes.hidden = false;
-        piano.querySelector(".takes-copy").hidden = false;
         [...takes.children].forEach((button, take) => {
           button.onclick = async () => {
             const stopping = playing?.button === button;
@@ -518,7 +557,6 @@
               audio = new AudioContext();
             } catch {
               takes.hidden = true;
-              piano.querySelector(".takes-copy").hidden = true;
               return;
             }
             const label = button.getAttribute("aria-label");
@@ -535,14 +573,14 @@
             if (playing?.audio !== audio) return;
             // Two takes of the same phrase, with only the fourth onset changed.
             const start = audio.currentTime + 0.03;
-            const ticks = button.querySelectorAll("path");
+            const ticks = button.querySelectorAll("g path");
             const highlight = button.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
             const notes = [293.66, 440, 493.88, 659.26, 587.33];
             notes.forEach((hz, i) => {
               const at = start + i * 0.4 + (i === 3 ? take * 0.16 : 0);
               if (highlight) {
                 marks.push(ticks[i].animate(
-                  [{ strokeWidth: 7 }, { strokeWidth: 3 }],
+                  [{ strokeWidth: 7 }, { strokeWidth: 4 }],
                   { duration: 330, delay: 1000 * (at - audio.currentTime), easing: "ease-out" },
                 ));
               }
@@ -589,7 +627,6 @@
         isNight = nightRoutes.includes(hash);
         if (!isNight) stopTake();
         root.classList.toggle("night", isNight);
-        switchLight(isNight);
         // Back and Forward restore the archive from the URL.
         if (!isNight) archive = hash === "#projects" ? "#projects" : "#work";
         work.hidden = archive !== "#work";
@@ -602,13 +639,25 @@
         const title = document.querySelector(heading).textContent.trim();
         if (announcement.textContent !== title) announcement.textContent = title;
         if (hash === "#piano") piano.open = true;
+        switchLight(isNight);
       }
 
       document.body.classList.add("enhanced");
       showSection(location.hash);
 
+      if (!CSS.supports("selector(details::details-content)")) {
+        let closed;
+        addEventListener("beforeprint", () => {
+          closed = document.querySelectorAll("details:not([open])");
+          for (const item of closed) item.open = true;
+        });
+        addEventListener("afterprint", () => {
+          for (const item of closed || []) item.open = false;
+        });
+      }
+
       function firstEntry() {
-        return isNight ? piano.querySelector("summary") : work.querySelector("a");
+        return isNight ? piano.querySelector("summary") : workLink;
       }
 
       function focusSection(target) {
@@ -619,8 +668,8 @@
       window.addEventListener("hashchange", (event) => {
         const previous = new URL(event.oldURL).hash;
         showSection(location.hash);
-        if (history.state?.returnMode === previous) {
-          focusSection(document.querySelector('.modes a[href="' + previous + '"]'));
+        if (history.state?.returnLink === previous) {
+          focusSection(document.querySelector(':is(.tease, .modes a)[href="' + previous + '"]'));
           return;
         }
         if (history.state?.focusSummary) {
@@ -630,11 +679,7 @@
           return;
         }
         if (document.activeElement.closest(".modes")) return;
-        if (previous === "#piano" && !isNight) {
-          focusSection(document.querySelector('a[href="#piano"]'));
-        } else if (location.hash === "#piano") {
-          focusSection(piano.querySelector("summary"));
-        }
+        if (history.state?.focusEntry || location.hash === "#piano") focusSection(firstEntry());
       });
 
       for (const link of document.querySelectorAll('a[href^="#"]')) {
@@ -642,15 +687,17 @@
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           const hash = link.hash;
+          const tease = link.classList.contains("tease");
           if (hash !== location.hash) {
-            if (!event.detail && link.matches(".modes a") && document.activeElement === link) {
-              history.replaceState({ ...history.state, returnMode: hash }, "");
+            // Back and Forward can both go from #piano to #work.
+            if (tease || (!event.detail && link.matches(".modes a") && document.activeElement === link)) {
+              history.replaceState({ ...history.state, returnLink: hash }, "");
             }
-            history.pushState(null, "", hash);
+            history.pushState(tease ? { focusEntry: true } : null, "", hash);
           }
           showSection(hash);
-          if (link.classList.contains("tease")) {
-            focusSection(hash === "#piano" ? piano.querySelector("summary") : workLink);
+          if (tease) {
+            focusSection(firstEntry());
           } else if (link.closest(".modes") && !document.activeElement.closest("figure")) {
             const first = firstEntry();
             if (first.getBoundingClientRect().bottom <= innerHeight) return;
@@ -663,20 +710,6 @@
           }
         });
       }
-
-      const time = document.querySelector("time");
-      const clock = new Intl.DateTimeFormat("en-US", {
-        timeZone: "America/Los_Angeles",
-        hour: "numeric",
-        minute: "2-digit",
-      });
-      function updateTime() {
-        const now = new Date();
-        time.dateTime = now.toISOString();
-        time.textContent = clock.format(now);
-      }
-      updateTime();
-      setInterval(updateTime, 30000);
 
       function loadScene() {
         const script = document.createElement("script");
