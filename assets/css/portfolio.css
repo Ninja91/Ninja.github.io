@@ -75,8 +75,9 @@ body {
   --line: #2428222b;
   --signal: #b33e1a;
   position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  background: var(--paper);
+  background: #fbf9f5;
   color: var(--ink);
   --paper: #fbf9f5;
   --light: #e45126;
@@ -91,17 +92,32 @@ body {
   --signal: #ffdc9d;
   color-scheme: dark;
 }
-/* The text follows the light while the paper passes through sunset. */
-.turning body {
-  --ink: currentColor;
-  --copy: currentColor;
-  --quiet: currentColor;
-  --signal: currentColor;
-  --light: currentColor;
-  --line: color-mix(in srgb, currentColor 20%, transparent);
+html { background: #fbf9f5; }
+.night-paper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #151f29;
+  clip-path: circle(0);
+  pointer-events: none;
+}
+.dark .night-paper { clip-path: none; }
+.turning :is(header, .intro > div, #archive, #ideas, footer) {
+  color: white;
+  --ink: white;
+  --copy: #e0e0e0;
+  --quiet: #bbbbbb;
+  --signal: #fadeaa;
+  --light: #fadeaa;
+  --line: #ffffff33;
+  mix-blend-mode: difference;
+}
+.turning figure button {
+  color: white;
+  mix-blend-mode: difference;
 }
 figure {
-  background: var(--paper);
+  background: #fbf9f5;
 }
 #resume {
   scroll-margin-top: min(26rem, 55vh);
@@ -318,6 +334,8 @@ figure {
 .plate,
 .skyline,
 .fallback,
+.night-field,
+.veil,
 .surface {
   position: absolute;
   inset: 0;
@@ -334,7 +352,7 @@ figure {
   mask-image: radial-gradient(circle farthest-corner at 68.14% 23.84%, transparent 7.85%, black 8.3%);
 }
 /* Only fetch the other print when a visitor switches the light. */
-html:not(.dark, .turning) .starlight,
+html:not(.dark, .turning) .night-field,
 html.dark:not(.turning) .daylight {
   display: none;
 }
@@ -373,8 +391,13 @@ html.dark:not(.turning) .daylight {
   mask-composite: intersect;
 }
 .starlight {
-  opacity: 0;
+  opacity: 1;
 }
+.night-field {
+  background: #151f29;
+  clip-path: circle(0);
+}
+.dark .night-field { clip-path: none; }
 .lake-shift,
 .reflection {
   position: absolute;
@@ -392,7 +415,8 @@ html.dark:not(.turning) .daylight {
   mask-image: radial-gradient(ellipse 8.4% 15% at 51% 78%, black 48%, transparent 100%);
   clip-path: inset(65% 0 0);
 }
-.skyline {
+.skyline,
+.veil {
   fill: none;
   stroke: none;
 }
@@ -416,8 +440,6 @@ html:not(.dark) .lunar {
   transform: translateY(32%);
 }
 .afterglow,
-.stars,
-.lamps,
 .lamps circle {
   opacity: 0;
 }
@@ -426,6 +448,7 @@ html:not(.dark) .lunar {
 .dark .lamps {
   opacity: 1;
 }
+.stars, .lamps { opacity: 1; }
 .stars circle {
   opacity: 0.1;
 }

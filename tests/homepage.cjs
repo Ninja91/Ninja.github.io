@@ -242,6 +242,7 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   const tap = (x, y) => page.touchscreen.tap(scene.x + x * scene.width, scene.y + y * scene.height);
   await tap(0.68, 0.24);
   await page.waitForSelector("html.night.dark:not(.turning)");
+  assert.equal(await page.locator(".stars circle").first().evaluate((el) => getComputedStyle(el).stroke), "none");
   await tap(0.55, 0.74);
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".surface")).opacity) > 0.5);
   await tap(0.65, 0.25);
@@ -342,9 +343,8 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   await page.getByRole("button", { name: "Resume animation" }).press("Enter");
   await page.getByRole("button", { name: "Switch to Day" }).click();
   await page.waitForFunction(() => {
-    const red = Number(getComputedStyle(document.body).backgroundColor.match(/[\d.]+/)[0]);
-    const light = (251 - red) / 230;
-    return light > 0 && light < 0.45;
+    const animation = document.querySelector(".solar").getAnimations()[0];
+    return animation && animation.currentTime > 1000 && animation.currentTime < 1800;
   });
   await page.getByRole("button", { name: "Switch to Night" }).click();
   await page.locator("html.night.dark:not(.turning)").waitFor({ state: "attached" });
@@ -402,7 +402,7 @@ test("mobile loads one print and navigation works while the second is pending", 
   const fadeOnHold = () =>
     document.body
       .getAnimations({ subtree: true })
-      .some((a) => a.effect.target === document.body && a.playState === "paused");
+      .some((a) => a.effect.target === document.querySelector(".night-paper") && a.playState === "paused");
   await page.waitForFunction(fadeOnHold);
   // Reverse twice while the night print is pending. It must not expose an empty layer.
   await page.evaluate(() => {
@@ -410,7 +410,7 @@ test("mobile loads one print and navigation works while the second is pending", 
     document.querySelector('.modes a[href="#night"]').click();
   });
   await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
-  assert.ok(await page.locator(".daylight").isVisible(), "A stalled print leaves the old one in place");
+  assert.ok(await page.locator(".fallback").isVisible(), "A stalled print keeps a landscape in the requested palette");
   const day = page.locator('.modes a[href="#day"]');
   await day.hover();
   await day.click();
@@ -429,7 +429,7 @@ test("mobile loads one print and navigation works while the second is pending", 
   );
 
   await questions.click();
-  await page.waitForFunction(() => Number(getComputedStyle(document.body).backgroundColor.match(/[\d.]+/)[0]) < 239);
+  await page.waitForSelector("html.turning");
   await page.setViewportSize({ width: 390, height: 300 });
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await page.waitForFunction(
@@ -454,9 +454,9 @@ test("a blocked font and a late print do not prevent night motion", async (t) =>
   await page.evaluate(() => document.querySelector('.modes a[href="#night"]').click());
   await night;
   assert.ok(await page.locator("#questions").isVisible());
-  assert.ok(await page.locator(".daylight").isVisible());
+  assert.ok(await page.locator(".fallback").isVisible());
   await page.locator(".motion-toggle").waitFor({ timeout: 6000 });
-  assert.ok(await page.locator(".daylight").isVisible());
+  assert.ok(await page.locator(".fallback").isVisible());
   finish();
   await page.locator("html.dark .starlight").waitFor();
   await page.waitForFunction(
@@ -519,27 +519,41 @@ test("lossless sunset frames keep the title legible in both directions", async (
   await page.waitForSelector("html:not(.night, .dark, .turning)");
   await session.send("Page.stopScreencast");
   assert.ok(sunsetFrames >= 15 && frames.length - sunsetFrames >= 15, "Both transitions should supply rendered frames");
-  const minimum = await page.evaluate(async (frames) => {
+  const result = await page.evaluate(async (frames) => {
     const ctx = new OffscreenCanvas(390, 844).getContext("2d", { willReadFrequently: true });
+    const papers = [[251, 249, 245], [21, 31, 41]];
+    const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
     const lum = (rgb) => rgb.reduce((s, v, i) =>
       s + [0.2126, 0.7152, 0.0722][i] * (v <= 10.314 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
-    let minimum = Infinity;
+    let minimum = Infinity, graySamples = 0;
     for (const frame of frames) {
       const image = new Image();
       image.src = "data:image/png;base64," + frame;
       await image.decode();
       ctx.drawImage(image, 0, 0);
-      const paper = lum(ctx.getImageData(10, 300, 1, 1).data.slice(0, 3));
-      const ink = ctx.getImageData(22, 100, 168, 44).data;
-      // Solid title strokes give a contrast reading independent of antialiasing.
-      let contrast = 1;
-      for (let i = 0; i < ink.length; i += 4) {
-        const l = lum(ink.slice(i, i + 3));
-        contrast = Math.max(contrast, (Math.max(l, paper) + 0.05) / (Math.min(l, paper) + 0.05));
+      const data = ctx.getImageData(0, 0, 390, 844).data;
+      const pixel = (x, y) => Array.from(data.slice((y * 390 + x) * 4, (y * 390 + x) * 4 + 3));
+      // Sample the two clear margins to locate the moving boundary.
+      const front = (x) => {
+        for (let y = 0; y < 844; y++) if (distance(pixel(x, y), papers[1]) < 8) return y;
+        return 844;
+      };
+      const left = front(3), right = front(387), zones = [{ max: 1, ink: false }, { max: 1, ink: false }];
+      for (const x of [3, 387]) for (const y of [80, 160, 260, 340, 600, 780]) {
+        if (Math.min(...papers.map((p) => distance(p, pixel(x, y)))) > 8) graySamples++;
       }
-      minimum = Math.min(minimum, contrast);
+      for (let y = 100; y < 144; y++) for (let x = 22; x < 190; x++) {
+        const boundary = left + (right - left) * (x - 3) / 384;
+        if (Math.abs(y - boundary) < 6) continue;
+        const zone = y >= boundary ? 1 : 0, rgb = pixel(x, y), paper = lum(papers[zone]), ink = lum(rgb);
+        zones[zone].max = Math.max(zones[zone].max, (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05));
+        if (distance(rgb, papers[zone]) > 30) zones[zone].ink = true;
+      }
+      if (!zones.some((z) => z.ink)) minimum = 1;
+      for (const zone of zones) if (zone.ink) minimum = Math.min(minimum, zone.max);
     }
-    return minimum;
+    return { minimum, graySamples };
   }, frames);
-  assert.ok(minimum >= 4.5, "Rendered title contrast fell to " + minimum.toFixed(2) + ":1");
+  assert.ok(result.minimum >= 4.5, "Rendered title contrast fell to " + result.minimum.toFixed(2) + ":1");
+  assert.ok(result.graySamples <= frames.length * 2, "The transition should keep both palettes clear");
 });
