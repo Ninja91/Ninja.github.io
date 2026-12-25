@@ -104,9 +104,6 @@ figure {
   --light: currentColor;
   --line: color-mix(in srgb, currentColor 20%, transparent);
 }
-.turning :is(a, summary, .pic, .plus) {
-  transition: none;
-}
 .turning body::before,
 .turning body::after,
 figure::before {
@@ -161,7 +158,6 @@ summary {
   cursor: pointer;
   color: inherit;
   text-decoration: none;
-  transition: color 0.18s;
   min-height: 44px;
 }
 a {
@@ -328,20 +324,6 @@ html:not(.night) .intro .by-night,
 .night .intro .by-day {
   visibility: hidden;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .enhanced .bio,
-  .enhanced #archive,
-  .enhanced #ideas {
-    transition: opacity 0.18s ease-out;
-  }
-  @starting-style {
-    .enhanced .bio,
-    .enhanced #archive,
-    .enhanced #ideas {
-      opacity: 0.85;
-    }
-  }
-}
 figure {
   display: block;
   width: 105%;
@@ -415,15 +397,23 @@ html.dark:not(.turning) .daylight {
 .starlight {
   opacity: 0;
 }
+.turning .daylight::before,
 .plate::after {
   content: "";
   position: absolute;
   inset: 0;
   background: inherit;
+  opacity: 0;
+}
+/* Offset the opposing brushstrokes so they don't cancel out at dusk. */
+.turning .daylight::before {
+  clip-path: inset(65% 0 9%);
+  transform: translateY(0.55%);
+}
+.plate::after {
   transform: translateX(17%);
   mask-image: radial-gradient(ellipse 8.4% 15% at 51% 78%, black 48%, transparent 100%);
   clip-path: inset(65% 0 0);
-  opacity: 0;
 }
 figure::after {
   content: "";
@@ -649,12 +639,7 @@ summary::-webkit-details-marker {
   height: 20px;
   stroke-width: 1.5;
   color: var(--quiet);
-}
-.plus,
-.pic {
-  transition:
-    color 0.18s,
-    transform 0.22s ease-out;
+  transition: transform 0.22s ease-out;
 }
 details[open] .plus {
   transform: rotate(45deg);
@@ -757,19 +742,22 @@ footer > a:hover {
   font: italic 21px var(--serif);
   color: var(--signal);
 }
-@keyframes present {
-  from {
-    opacity: 0.85;
-    transform: translateY(4px);
+@media (forced-colors: active) {
+  /* Preserve the image-set behind the boat while controls use system colors. */
+  figure {
+    forced-color-adjust: none;
   }
-  to {
-    opacity: 1;
-    transform: none;
+  .motion-toggle,
+  figure button:focus-visible::after {
+    forced-color-adjust: auto;
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .more {
-    animation: present 0.2s ease-out;
+  a[aria-current="true"] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .modes a svg,
+  .plus {
+    stroke: LinkText;
   }
 }
 @media (prefers-reduced-motion: reduce) {

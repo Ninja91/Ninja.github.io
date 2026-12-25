@@ -180,6 +180,14 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   await page.goto(home);
   page.setDefaultTimeout(5000);
   const scene = page.locator("figure");
+  const initialOpacity = await page.evaluate(() => {
+    const row = document.querySelector("#work details");
+    row.open = true;
+    const opacity = getComputedStyle(row.querySelector(".more")).opacity;
+    row.open = false;
+    return opacity;
+  });
+  assert.equal(initialOpacity, "1", "Opening work should preserve link contrast");
   await page.waitForFunction(
     () => document.querySelector(".passage")?.getAnimations()[0]?.playState === "running",
   );
@@ -188,6 +196,7 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     if (mode === "night") {
       await page.getByRole("button", { name: "Switch to Night" }).click();
       assert.ok(await page.locator("#ideas").isVisible(), "Questions are usable before sunset finishes");
+      assert.equal(await page.locator("#ideas").evaluate((el) => getComputedStyle(el).opacity), "1");
       await page.waitForFunction(
         () => Number(getComputedStyle(document.querySelector(".afterglow")).opacity) > 0.6,
       );
@@ -239,6 +248,16 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   assert.ok(
     await scene.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === "paused")),
   );
+  await page.getByRole("button", { name: "Switch to Day" }).click();
+  await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
+  assert.ok(
+    await page.locator("#resume").evaluate(
+      (el) => getComputedStyle(el).color === getComputedStyle(document.body).color,
+    ),
+    "Paused navigation should switch link colors with the paper",
+  );
+  await page.getByRole("button", { name: "Switch to Night" }).click();
+  await page.locator("html.dark").waitFor({ state: "attached" });
   await page.getByRole("button", { name: "Resume animation" }).press("Enter");
   await page.getByRole("button", { name: "Switch to Day" }).click();
   await page.waitForFunction(() => {
@@ -253,6 +272,9 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   assert.ok(
     await scene.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === "paused")),
   );
+  await page.emulateMedia({ forcedColors: "active" });
+  const print = await scene.locator(".daylight").evaluate((el) => getComputedStyle(el).backgroundImage);
+  assert.notEqual(print, "none", "Forced colors should keep the landscape behind the boat");
 });
 
 test("mobile loads one print and navigation works while the second is pending", async (t) => {
