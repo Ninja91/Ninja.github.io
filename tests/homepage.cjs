@@ -408,13 +408,32 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     hasTouch: true,
+    isMobile: true,
+    colorScheme: "dark",
   });
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setAutoDarkModeOverride", { enabled: true });
+  // Auto Dark can recolor the rendered page without changing its computed CSS.
+  const paperPixel = async () => {
+    const frame = await page.screenshot({ clip: { x: 0, y: 0, width: 8, height: 8 } });
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      return Array.from(ctx.getImageData(3, 2, 1, 1).data.slice(0, 3));
+    }, frame.toString("base64"));
+  };
   await page.goto(home);
   await page.waitForSelector(".sky-switch");
+  const dayPaper = [251, 249, 245];
+  assert.deepEqual(await paperPixel(), dayPaper, "Day opens light even with Auto Dark enabled");
   const scene = await page.locator("figure").boundingBox();
   const tap = (x, y) => page.touchscreen.tap(scene.x + x * scene.width, scene.y + y * scene.height);
   await tap(0.68, 0.24);
   await page.waitForSelector("html.night.dark:not(.turning)");
+  assert.deepEqual(await paperPixel(), [21, 31, 41], "Night keeps its own palette");
   assert.ok(await page.locator(".starlight").isVisible());
   await tap(0.55, 0.74);
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".surface")).opacity) > 0.5);
@@ -432,6 +451,7 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   await page.waitForSelector("html.night.dark:not(.turning)");
   await tap(0.65, 0.25);
   await page.waitForSelector("html:not(.night, .dark, .turning)");
+  assert.deepEqual(await paperPixel(), dayPaper, "Day stays light after dawn finishes");
   // The rendered heading, active hit targets and accessible view change together.
   await page.locator('.modes a[href="#night"]').click();
   await page.waitForSelector("html.turning");
@@ -448,17 +468,7 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   await page.locator('.modes a[href="#day"]').click();
   assert.equal(await page.locator(".bio:visible").count(), 1);
   assert.ok(await page.locator(".bio.by-night").isVisible(), "The text follows the retreating light");
-  // State assertions missed Chrome rendering reversed animations at time
-  // zero, so check a rendered margin pixel: night should still cover it.
-  const frame = (await page.screenshot()).toString("base64");
-  const margin = await page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = "data:image/png;base64," + data;
-    await image.decode();
-    const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d");
-    ctx.drawImage(image, 0, 0);
-    return Array.from(ctx.getImageData(3, 2, 1, 1).data.slice(0, 3));
-  }, frame);
+  const margin = await paperPixel();
   assert.ok(margin[0] < 75 && margin[2] > margin[0], "A late reversal should still show blue night paper");
   await page.waitForSelector("html:not(.night, .dark, .turning)");
   assert.ok(await page.locator("#work").isVisible());
@@ -529,7 +539,11 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".surface")).opacity) > 0.5);
     assert.equal(await origin(), start, "One ripple stays where the pointer entered");
     const moving = await water();
-    const changed = await page.evaluate(
+    await page.waitForFunction(() => !document.querySelector(".surface").getAnimations().length);
+    await page.mouse.move(x + width * 0.6, y + height * 0.73);
+    assert.equal(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
+    const settled = await water();
+    const { changed, residual } = await page.evaluate(
       async (images) => {
         const pixels = await Promise.all(
           images.map(async (data) => {
@@ -541,19 +555,20 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
             return canvas.getImageData(0, 0, image.width, image.height).data;
           }),
         );
-        let count = 0;
+        let changed = 0, residual = 0;
         for (let i = 0; i < pixels[0].length; i += 4) {
-          if (Math.abs(pixels[0][i + 1] - pixels[1][i + 1]) >= 8) count++;
+          if (Math.abs(pixels[0][i + 1] - pixels[1][i + 1]) >= 8) changed++;
+          for (let c = i; c < i + 3; c++) {
+            residual = Math.max(residual, Math.abs(pixels[0][c] - pixels[2][c]));
+          }
         }
-        return count;
+        return { changed, residual };
       },
-      [rest, moving].map((png) => png.toString("base64")),
+      [rest, moving, settled].map((png) => png.toString("base64")),
     );
     assert(changed > 50, mode + " sweep did not visibly change the lake");
-    await page.waitForFunction(() => !document.querySelector(".surface").getAnimations().length);
-    await page.mouse.move(x + width * 0.6, y + height * 0.73);
-    assert.equal(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
-    assert((await water()).equals(rest), mode + " water did not settle");
+    // Chrome can round a repainted pixel one level differently after compositing the ripple.
+    assert(residual <= 1, mode + " water did not settle, max channel difference " + residual);
   }
   await page.getByRole("button", { name: "Switch to Day" }).click();
   await page.waitForFunction(() => {
