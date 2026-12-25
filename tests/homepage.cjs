@@ -51,6 +51,10 @@ test("day, projects, night, and keyboard return", async (t) => {
     assert.ok(await evidence.nth(i).isVisible(), "Work sources are one click away");
     assert.ok((await evidence.nth(i).getAttribute("href")).startsWith("https://" + source));
   }
+  await evidence.first().focus();
+  const iconInk = await page.locator("#work .pic").evaluateAll(icons => icons.map(el => getComputedStyle(el).stroke));
+  assert.equal(iconInk[0], await evidence.first().evaluate(el => getComputedStyle(el).color));
+  assert.notEqual(iconInk[0], iconInk[1], "Only the drawing for the focused link changes ink");
   assert.equal(await visible("#projects"), false);
   assert.ok(await visible('footer a[href^="https://scholar.google.com/citations?user=FmUMSXcAAAAJ"]'));
   assert.equal(await page.locator('a[href="mailto:hi@nitinjain.me"]').count(), 2);
@@ -397,8 +401,18 @@ test("piano takes play only on request and stop on close or navigation", async (
   assert.deepEqual(times, [0, 400, 800, 1200, 1600, 0, 400, 800, 1360, 1600]);
   await page.locator("#piano summary").click();
   await pressed.waitFor({ state: "detached" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.locator("#piano summary").click();
   await page.getByRole("button", { name: "Play even timing" }).click();
+  await page.waitForFunction(() => window.starts.length >= 15);
+  const note = await pressed.locator("g path").first().evaluate(el => {
+    const [mark] = el.getAnimations();
+    mark.currentTime = mark.effect.getTiming().delay + 25;
+    const struck = getComputedStyle(el).stroke;
+    mark.finish();
+    return { struck, settled: getComputedStyle(el).stroke };
+  });
+  assert.notEqual(note.struck, note.settled, "A played note briefly picks up the warm accent");
   await page.getByRole("link", { name: /^Day,/ }).click();
   assert.equal(await pressed.count(), 0);
 });
@@ -498,6 +512,24 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   const scene = page.locator("figure");
   await scene.locator(".sky-switch").waitFor();
   assert.equal(await scene.locator("button").count(), 1, "Only the sun or moon is a control");
+  const beats = await scene.locator(".flock g").evaluateAll(birds => birds.map(bird => {
+    const wings = bird.getAnimations({ subtree: true });
+    if (wings.length !== 2) return null;
+    const { delay, duration } = wings[0].effect.getTiming();
+    const at = fraction => wings.map(a => {
+      a.currentTime = delay + duration * fraction;
+      return a.effect.target.getCTM().b;
+    });
+    const [left, right] = at(.0275);
+    const glide = at(.1);
+    wings.forEach(a => a.currentTime = 0);
+    return { delay, duration, flap: left < 0 && right > 0, glide };
+  }));
+  assert.equal(beats.length, 5);
+  assert.ok(beats.every(b => b?.flap && b.glide.every(angle => angle === 0)), "Both wings flap and return to a glide");
+  assert.equal(new Set(beats.map(b => b.delay)).size, 5, "Birds start at different times");
+  assert.equal(new Set(beats.map(b => b.duration)).size, 5, "Birds stay out of sync");
+  assert.equal(await scene.locator(".stars").isVisible(), false);
   const loops = await scene.evaluate(el => [".flock", ".passage"].map(selector => {
     const layer = el.querySelector(selector);
     const animation = layer.getAnimations()[0];
@@ -544,6 +576,19 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
         () => Number(getComputedStyle(document.querySelector(".afterglow")).opacity) > 0.6,
       );
       await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
+      const stars = await scene.locator(".stars circle").evaluateAll(nodes => nodes.map(node => {
+        const [a] = node.getAnimations();
+        const { duration, delay } = a.effect.getTiming();
+        const at = fraction => {
+          a.currentTime = duration * fraction + delay;
+          return Number(getComputedStyle(node).opacity);
+        };
+        return { duration, dim: at(2.36), bright: at(2.61) };
+      }));
+      assert.equal(new Set(stars.map(s => s.duration)).size, 8, "Eight stars twinkle independently");
+      assert.ok(stars.every(s => s.dim > s.bright && s.dim <= .31));
+      assert.ok(await scene.locator(".flock").evaluate(el =>
+        el.getAnimations({ subtree: true }).every(a => a.playState === "paused")));
       assert.equal(await scene.locator(".afterglow").evaluate((el) => getComputedStyle(el).opacity), "0");
       assert.deepEqual(prints, ["rainier-day.webp", "rainier-night.webp"]);
     }
@@ -606,6 +651,7 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   await page.getByRole("button", { name: "Switch to Night" }).click();
   await page.locator("html.night.dark:not(.turning)").waitFor({ state: "attached" });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await scene.evaluate(el => el.getAnimations({ subtree: true }).length), 0, "Night sky stays still");
   await page.getByRole("button", { name: "Switch to Day" }).click();
   assert.equal(await page.locator("html.turning, html.night").count(), 0);
   assert.ok(

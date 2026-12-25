@@ -165,7 +165,11 @@
         <div class="mast">
           <svg class="mark" aria-hidden="true" viewBox="0 0 54 34">
             <path d="M2 30V5h4l13 18V5h3v25h-4L5 12v18zm50 0V5h-4L35 23V5h-3v25h4l13-18v18Z" />
-            <circle cx="27" cy="7" r="3.2" />
+            <mask id="phase">
+              <rect width="54" height="34" fill="white"/>
+              <circle cx="28.4" cy="5.6" r="2.9" fill="black" style="opacity:var(--night-opacity)"/>
+            </mask>
+            <circle cx="27" cy="7" r="3.2" mask="url(#phase)"/>
           </svg>
           <div class="location">
             <div>Seattle<span>, WA</span></div>
@@ -210,14 +214,24 @@
               <div class="plate daylight"></div>
             </div>
             <svg aria-hidden="true" class="flock" viewBox="170 144 190 96">
-              <g transform="translate(195 184) scale(.45)" opacity=".61"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(225 211) scale(.68)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(276 182)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(333 177) scale(.56)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(320 209) scale(.45)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(195 184) scale(.45)" opacity=".61" style="--beat:15s 5.1s"><path d="M-17-8-6-7 0 0"/><path d="M0 0 8-9 16-9"/></g>
+              <g transform="translate(225 211) scale(.68)" style="--beat:17.1s 2.5s"><path d="M-17-8-6-7 0 0"/><path d="M0 0 8-9 16-9"/></g>
+              <g transform="translate(276 182)" style="--beat:19.2s 7.2s"><path d="M-17-8-6-7 0 0"/><path d="M0 0 8-9 16-9"/></g>
+              <g transform="translate(333 177) scale(.56)" style="--beat:21.4s .8s"><path d="M-17-8-6-7 0 0"/><path d="M0 0 8-9 16-9"/></g>
+              <g transform="translate(320 209) scale(.45)" style="--beat:23.5s 9.2s"><path d="M-17-8-6-7 0 0"/><path d="M0 0 8-9 16-9"/></g>
             </svg>
             <div class="night-field" aria-hidden="true">
               <div class="print"><div class="plate starlight"></div></div>
+              <svg class="stars" viewBox="0 0 1152 734">
+                <circle cx="157" cy="211" r="8" style="--twinkle:7.5s"/>
+                <circle cx="277" cy="221" r="4" style="--twinkle:10.9s -1.8s"/>
+                <circle cx="373" cy="110" r="8" style="--twinkle:5.7s -3.5s"/>
+                <circle cx="431" cy="64" r="4" style="--twinkle:8.4s -5.3s"/>
+                <circle cx="638" cy="63" r="8" style="--twinkle:9.6s -7.1s"/>
+                <circle cx="682" cy="77" r="4" style="--twinkle:6.5s -8.9s"/>
+                <circle cx="931" cy="227" r="8" style="--twinkle:11.2s -10.6s"/>
+                <circle cx="963" cy="44" r="4" style="--twinkle:8.9s -12.4s"/>
+              </svg>
             </div>
             <svg class="fallback" viewBox="0 0 1152 734" aria-hidden="true">
               <path fill="currentColor" opacity=".08" d="M20 484 138 372 250 407 485 208 612 266 715 381 848 340 1132 419V485Z"/>
@@ -551,7 +565,6 @@
               return;
             }
             if (playing?.audio !== audio) return;
-            // Two takes of the same phrase, with only the fourth onset changed.
             const start = audio.currentTime + 0.03;
             const ticks = button.querySelectorAll("g path");
             const highlight = button.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -560,8 +573,8 @@
               const at = start + i * 0.4 + (i === 3 ? take * 0.16 : 0);
               if (highlight) {
                 marks.push(ticks[i].animate(
-                  [{ strokeWidth: 7 }, { strokeWidth: 4 }],
-                  { duration: 330, delay: 1000 * (at - audio.currentTime), easing: "ease-out" },
+                  [{ strokeWidth: 7, stroke: "var(--signal)" }, { strokeWidth: 4 }],
+                  { duration: 560, delay: 1000 * (at - audio.currentTime), easing: "ease-out" },
                 ));
               }
               // Higher harmonics die away sooner, as in a struck string.
