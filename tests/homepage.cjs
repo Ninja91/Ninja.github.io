@@ -32,7 +32,17 @@ test("day, projects, night, and keyboard return", async (t) => {
   page.on("request", (request) => requests.push(request.url()));
   await page.goto(home);
   const visible = (selector) => page.locator(selector).isVisible();
-  assert.ok(await page.locator("#work summary").first().isVisible(), "Work is visible by default");
+  const evidence = page.locator("#work article a");
+  assert.equal(await evidence.count(), 3);
+  const sources = [
+    "about.fb.com/news/",
+    "patents.google.com/patent/US11527237B1",
+    "github.com/pytorch/executorch/pull/13801",
+  ];
+  for (const [i, source] of sources.entries()) {
+    assert.ok(await evidence.nth(i).isVisible(), "Work sources are one click away");
+    assert.ok((await evidence.nth(i).getAttribute("href")).startsWith("https://" + source));
+  }
   assert.equal(await visible("#projects"), false);
   assert.equal(await page.locator('a[href="mailto:hi@nitinjain.me"]').count(), 2);
   assert.equal(
@@ -43,13 +53,12 @@ test("day, projects, night, and keyboard return", async (t) => {
   assert.equal(await page.locator('[role="status"]').textContent(), "Projects");
   assert.ok(await visible("#projects"));
   assert.equal(await visible("#work"), false);
-  await page.locator("#projects summary").first().press("Enter");
-  assert.ok(await visible("#projects details[open] a"));
+  assert.equal(await page.locator("#projects article a:visible").count(), 4);
   for (const url of await page.locator("a").evaluateAll((links) => links.map((a) => a.href))) {
     if (url.startsWith(home)) assert.ok(existsSync(localFile(url)), url);
   }
   await page.getByText("After hours", { exact: true }).click();
-  assert.ok(await visible("#questions details[open] p"));
+  assert.ok(await visible("#piano[open] .more"));
   assert.ok(
     await page
       .locator("#questions summary")
@@ -74,13 +83,11 @@ test("day, projects, night, and keyboard return", async (t) => {
   await page.goBack();
   await page.locator("#projects").waitFor({ state: "visible" });
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.locator("#projects summary").nth(1).press("Space");
   const [demo, source] = await page
-    .locator("#projects details")
-    .nth(1)
+    .locator("#projects article").filter({ hasText: "Expense Explorer" })
     .locator("a")
     .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON()));
-  assert.ok(demo.bottom <= source.top, "Project links have separate tap targets");
+  assert.ok(demo.right <= source.left || demo.bottom <= source.top, "Project links have separate tap targets");
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator('.modes a[href="#night"]').click();
   const question = await page.locator("#piano summary").boundingBox();
@@ -134,7 +141,7 @@ test("day, projects, night, and keyboard return", async (t) => {
   await direct.waitForFunction(() => history.state?.portfolioView === "#projects");
   await direct.reload();
   assert.ok(
-    await direct.locator("#projects summary").first().isVisible(),
+    await direct.locator("#projects article a").first().isVisible(),
     "Reload remembers Projects at contact",
   );
   await direct.locator('a[href="#piano"]').press("Enter");
@@ -158,12 +165,67 @@ test("day, projects, night, and keyboard return", async (t) => {
   for (const id of ["work", "projects", "questions"]) {
     assert.ok(
       await plain
-        .locator("#" + id + " summary")
+        .locator("#" + id + " :is(summary, a)")
         .first()
         .isVisible(),
       id,
     );
   }
+});
+
+test("piano takes play only on request and stop on close or navigation", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await portfolioPage(browser, { reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    window.starts = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (time) {
+      if (this.frequency.value < 1000) window.starts.push([time, this.frequency.value]);
+      return start.call(this, time);
+    };
+  });
+  await page.goto(home + "#piano");
+  assert.deepEqual(await page.evaluate(() => window.starts), []);
+  const pressed = page.locator('.takes [aria-label^="Stop"]');
+  await page.getByRole("button", { name: "Play even timing" }).press("Enter");
+  await page.waitForFunction(() => window.starts.length >= 5);
+  await page.getByRole("button", { name: "Play late fourth note" }).click();
+  await page.waitForFunction(() => window.starts.length >= 10);
+  assert.equal(await pressed.count(), 1);
+  assert.ok(await page.getByRole("button", { name: "Stop late fourth note" }).isVisible());
+  assert.equal(await pressed.evaluate((b) => b.getAnimations({ subtree: true }).length), 0);
+  const times = await page.evaluate(() => {
+    const notes = window.starts.filter(([, hz]) => [293.66, 440, 493.88, 659.26, 587.33].some((f) => Math.abs(f - hz) < 0.001));
+    return notes.map(([t], i, a) => Math.round(1000 * (t - a[i - i % 5][0])));
+  });
+  assert.deepEqual(times, [0, 400, 800, 1200, 1600, 0, 400, 800, 1360, 1600]);
+  await page.locator("#piano summary").click();
+  await pressed.waitFor({ state: "detached" });
+  await page.locator("#piano summary").click();
+  await page.getByRole("button", { name: "Play even timing" }).click();
+  await page.getByRole("link", { name: /^Day,/ }).click();
+  assert.equal(await pressed.count(), 0);
+});
+
+test("tapping the sun and moon changes light and tapping the lake reveals a glint", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await portfolioPage(browser, {
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+  });
+  await page.goto(home);
+  await page.waitForSelector(".sky-switch");
+  const scene = await page.locator("figure").boundingBox();
+  const tap = (x, y) => page.touchscreen.tap(scene.x + x * scene.width, scene.y + y * scene.height);
+  await tap(0.68, 0.24);
+  await page.waitForSelector("html.night.dark:not(.turning)");
+  await tap(0.55, 0.74);
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".surface")).opacity) > 0.5);
+  await tap(0.65, 0.25);
+  await page.waitForSelector("html:not(.night, .dark, .turning)");
 });
 
 test("Rainier changes light and a moving pointer disturbs only the lake", async (t) => {
@@ -180,14 +242,6 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   await page.goto(home);
   page.setDefaultTimeout(5000);
   const scene = page.locator("figure");
-  const initialOpacity = await page.evaluate(() => {
-    const row = document.querySelector("#work details");
-    row.open = true;
-    const opacity = getComputedStyle(row.querySelector(".more")).opacity;
-    row.open = false;
-    return opacity;
-  });
-  assert.equal(initialOpacity, "1", "Opening work should preserve link contrast");
   await page.waitForFunction(
     () => document.querySelector(".passage")?.getAnimations()[0]?.playState === "running",
   );
@@ -197,6 +251,13 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
       await page.getByRole("button", { name: "Switch to Night" }).click();
       assert.ok(await page.locator("#ideas").isVisible(), "Questions are usable before sunset finishes");
       assert.equal(await page.locator("#ideas").evaluate((el) => getComputedStyle(el).opacity), "1");
+      const initialOpacity = await page.locator("#piano").evaluate((row) => {
+        row.open = true;
+        const opacity = getComputedStyle(row.querySelector(".more")).opacity;
+        row.open = false;
+        return opacity;
+      });
+      assert.equal(initialOpacity, "1", "Opening a question should preserve text contrast");
       await page.waitForFunction(
         () => Number(getComputedStyle(document.querySelector(".afterglow")).opacity) > 0.6,
       );
@@ -316,7 +377,7 @@ test("mobile loads one print and navigation works while the second is pending", 
   await questions.click();
   assert.equal(await page.locator('[role="status"]').textContent(), "Questions I’m exploring");
   await page.locator("#piano summary").press("Enter");
-  await page.locator("#piano[open] p").waitFor({ state: "visible" });
+  await page.locator("#piano[open] .more").waitFor({ state: "visible" });
   const fadeOnHold = () =>
     document.body
       .getAnimations({ subtree: true })
@@ -382,4 +443,32 @@ test("a blocked font and a late print do not prevent night motion", async (t) =>
     null,
     { timeout: 2000 },
   );
+});
+
+test("failed artwork keeps the requested theme and a recovery restores the print", async (t) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await portfolioPage(browser, {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  await page.route("**/rainier-night*.webp", (route) => route.abort());
+  await page.goto(home);
+  await page.waitForSelector(".sky-switch");
+  await page.locator('.modes a[href="#night"]').click();
+  await page.waitForSelector('html.night.dark[data-print-error]:not(.turning)');
+  assert.ok(await page.locator("figure .fallback").isVisible());
+  assert.ok(await page.locator("#questions").isVisible());
+  await page.locator('.modes a[href="#day"]').click();
+  await page.waitForSelector('html:not(.night, .dark, .turning, [data-print-error])');
+  assert.ok(await page.locator(".daylight").isVisible());
+  await page.goto(home + "#night");
+  await page.waitForSelector("html.night.dark[data-print-error]");
+  assert.ok(await page.locator("figure .fallback").isVisible(), "A direct Night visit also keeps a landscape");
+  await page.unroute("**/rainier-night*.webp");
+  await page.locator('.modes a[href="#day"]').click();
+  await page.waitForSelector("html:not(.dark, .turning, [data-print-error])");
+  await page.locator('.modes a[href="#night"]').click();
+  await page.waitForSelector("html.night.dark:not(.turning, [data-print-error])");
+  assert.ok(await page.locator(".starlight").isVisible());
 });

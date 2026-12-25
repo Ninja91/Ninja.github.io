@@ -25,7 +25,7 @@
   const passage = scene.querySelector(".passage");
   const flock = scene.querySelector(".flock");
   const motion = [];
-  let paused = false;
+  let paused = !!navigator.connection?.saveData;
   let inView = false;
   function loop(element, frames, seconds, delay = 0) {
     const animation = element.animate(frames, { duration: seconds * 1000, iterations: Infinity, delay });
@@ -45,7 +45,7 @@
       { transform: sail(-494), offset: 0.60911 },
       { transform: sail(0) },
     ],
-    1060,
+    530,
   );
   loop(
     passage.querySelector(".hull"),
@@ -66,7 +66,7 @@
       { transform: fly(-366, 12), offset: 0.73401 },
       { transform: fly(0, 0) },
     ],
-    530,
+    265,
   );
   [...flock.children].forEach((bird, i) => {
     const wing = bird.firstElementChild;
@@ -134,9 +134,9 @@
     }
   }
   new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
+    inView = entry.intersectionRatio > 0.1;
     updateMotion();
-  }).observe(scene);
+  }, { threshold: 0.1 }).observe(scene);
 
   // All layers share a timeline so a second click can reverse it in place.
   const duration = 2400;
@@ -167,12 +167,12 @@
 
   function buildScene() {
     const light = [
-      { opacity: 0, offset: 0.19, easing: "cubic-bezier(.76,0,.24,1)" },
+      { opacity: 0, offset: 0.19, easing: "cubic-bezier(.84,0,.16,1)" },
       { opacity: 1, offset: 0.81 },
     ];
     const blush = [
       { opacity: 0, offset: 0.08, easing: "ease-in-out" },
-      { opacity: 0.23, offset: 0.46, easing: "ease-in-out" },
+      { opacity: 0.32, offset: 0.46, easing: "ease-in-out" },
       { opacity: 0, offset: 0.69 },
     ];
     const reflection = [
@@ -187,21 +187,21 @@
     const ink = [
       // Time, text, secondary text, accents.
       [0, "#212626", "#616764", "#b33e1a"],
-      [0.29, "#212626", "#474e4c", "#902f13"],
-      [0.4, "#181d1e", "#313535", "#702407"],
-      [0.46, "#0c1010", "#202121", "#481603"],
-      [0.49, "#000", "#101010", "#260902"],
-      [0.51, "#000", "#000", "#000"],
-      [0.5195, "#fff", "#fff", "#fff"],
-      [0.53, "#fff", "#f3f2ef", "#fff1e4"],
-      [0.545, "#fff8eb", "#d7dfe5", "#ffdc9d"],
-      [0.6, "#fff8eb", "#acb9c4", "#ffdc9d"],
+      [0.22, "#212626", "#474e4c", "#902f13"],
+      [0.34, "#181d1e", "#313535", "#702407"],
+      [0.445, "#0c1010", "#202121", "#481603"],
+      [0.475, "#000", "#101010", "#260902"],
+      [0.495, "#000", "#000", "#000"],
+      [0.505, "#fff", "#fff", "#fff"],
+      [0.52, "#fff", "#f3f2ef", "#fff1e4"],
+      [0.535, "#fff8eb", "#d7dfe5", "#ffdc9d"],
+      [0.59, "#fff8eb", "#acb9c4", "#ffdc9d"],
     ];
     // Blend only through twilight. Stepping across black to white keeps text legible.
     const colors = (column) => ink.map((row) => ({
       offset: row[0],
       color: row[column],
-      easing: row[0] < 0.4 || row[0] === 0.51 ? "step-end" : "linear",
+      easing: row[0] < 0.4 || row[0] === 0.495 ? "step-end" : "linear",
     }));
     track(document.body, colors(1));
     const secondary = colors(2);
@@ -210,7 +210,7 @@
       .querySelectorAll("time, .org, .navlink, footer, .plus")
       .forEach((node) => track(node, secondary));
     document
-      .querySelectorAll(".actions a:first-child, .number, .label")
+      .querySelectorAll(".actions a:first-child, article a, .number, .label")
       .forEach((node) => track(node, accents));
     track(document.querySelector(".mark circle"), [
       { fill: "#e45126", offset: 0.46 },
@@ -285,10 +285,14 @@
     try {
       await image.decode();
       if (tracks[0] !== first) return;
+      if (isNight === dark) delete root.dataset.printError;
       waitingForPrint = false;
       if (first.playState === "paused") tracks.forEach((a) => a.play());
     } catch {
-      if (tracks[0] === first) clearScene();
+      if (tracks[0] === first) {
+        displayLight(isNight);
+        clearScene();
+      }
     } finally {
       clearTimeout(holdFade);
       clearTimeout(fallback);

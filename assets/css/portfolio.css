@@ -120,7 +120,7 @@ figure::before {
 }
 body::after,
 figure::after {
-  background: #de7083;
+  background: #a83d69;
 }
 .dark body::before,
 .dark figure::before {
@@ -172,6 +172,7 @@ summary:hover,
   color: var(--signal);
 }
 a:focus-visible,
+.takes button:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--signal);
   outline-offset: 4px;
@@ -339,6 +340,7 @@ figure {
 .print,
 .plate,
 .skyline,
+.fallback,
 figure::after,
 .surface {
   position: absolute;
@@ -423,6 +425,20 @@ figure::after {
 .skyline {
   fill: none;
   stroke: none;
+}
+.fallback {
+  display: none;
+  color: var(--quiet);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+html[data-print-error] .fallback {
+  display: block;
+}
+html[data-print-error] .print,
+html[data-print-error] .surface {
+  display: none;
 }
 /* Static endpoints also work while the motion script loads. */
 .dark .solar,
@@ -510,6 +526,26 @@ figure button {
     opacity: 0.25;
   }
 }
+/* A single faint ring hints at the sky switch on touchscreens. */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .sky-switch::before {
+    content: "";
+    position: absolute;
+    inset: -4%;
+    border: 1px solid var(--light);
+    border-radius: 50%;
+    opacity: 0;
+    animation: hint 1.8s ease-out 1.8s;
+  }
+  .turning .sky-switch::before,
+  figure:has(.paused) .sky-switch::before {
+    visibility: hidden;
+  }
+  @keyframes hint {
+    30% { opacity: 0.4; }
+    to { transform: scale(1.4); opacity: 0; }
+  }
+}
 .motion-toggle:disabled {
   display: none;
 }
@@ -519,7 +555,9 @@ figure button {
   height: 12px;
   border-inline: 2px solid;
 }
-.motion-toggle.paused::before {
+.motion-toggle.paused::before,
+.takes button::before {
+  content: "";
   width: 0;
   height: 0;
   border: solid transparent;
@@ -602,6 +640,52 @@ h2 {
   margin-top: 8px;
   border-top: 1px solid var(--line);
 }
+article {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  column-gap: clamp(12px, 2vw, 28px);
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+article h3 {
+  margin: 0;
+  font: 400 clamp(17px, 1.75vw, 20px)/1.35 var(--sans);
+  letter-spacing: -0.014em;
+}
+article span span,
+article p span {
+  white-space: nowrap;
+}
+article .pic,
+article > :is(a, .sources) {
+  grid-row: 1 / 3;
+}
+article > :is(a, .sources) {
+  grid-column: 3;
+}
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+article a {
+  justify-content: end;
+  min-width: 44px;
+  color: var(--signal);
+  font-size: clamp(15px, 1.42vw, 16px);
+}
+article a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+article p {
+  grid-column: 2;
+  margin-top: 2px;
+  font-size: clamp(15px, 1.42vw, 16px);
+  text-wrap: pretty;
+  color: var(--copy);
+}
 details {
   border-bottom: 1px solid var(--line);
 }
@@ -609,7 +693,7 @@ summary {
   list-style: none;
   scroll-margin-block: 8px;
   display: grid;
-  grid-template-columns: 40px 1fr auto 20px;
+  grid-template-columns: 40px 1fr 20px;
   align-items: center;
   gap: clamp(12px, 2vw, 28px);
   min-height: clamp(68px, 6vw, 76px);
@@ -630,7 +714,9 @@ summary::-webkit-details-marker {
   stroke-width: 1.65;
 }
 .org {
-  font-size: clamp(14px, 1.42vw, 16px);
+  display: inline-block;
+  margin-left: 10px;
+  font-size: clamp(14px, 1.3vw, 15px);
   color: var(--quiet);
   letter-spacing: 0;
 }
@@ -659,8 +745,7 @@ details[open] .plus {
   }
 }
 details[open] summary,
-summary:hover .plus,
-summary:hover .pic {
+summary:hover .plus {
   color: var(--signal);
 }
 .more {
@@ -670,14 +755,6 @@ summary:hover .pic {
   font-size: clamp(15px, 1.56vw, 17px);
   line-height: 1.6;
   text-wrap: pretty;
-}
-.more a {
-  color: var(--signal);
-  margin: 4px 24px 0 0;
-}
-.more a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .tease {
   width: 100%;
@@ -735,8 +812,53 @@ footer > a {
 footer > a:hover {
   color: var(--signal);
 }
-#questions summary {
-  grid-template-columns: 40px 1fr 20px;
+.takes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+  margin: 10px 0;
+}
+.takes[hidden] + p {
+  margin-top: 12px;
+}
+.takes button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.takes button::before,
+.takes button:hover,
+.takes button.playing,
+.takes path:nth-child(4) {
+  color: var(--signal);
+}
+.takes button.playing::before {
+  border: 0;
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+}
+.takes svg {
+  width: 94px;
+  height: 26px;
+  stroke-width: 3;
+  margin-left: auto;
+}
+.takes path:nth-child(4) {
+  stroke: currentColor;
+}
+@media (max-width: 640px) {
+  .takes button {
+    width: min(100%, 258px);
+    text-align: left;
+  }
 }
 .number {
   font: italic 21px var(--serif);
@@ -746,6 +868,7 @@ footer > a:hover {
   /* Preserve the image-set behind the boat while controls use system colors. */
   figure {
     forced-color-adjust: none;
+    mask-image: none;
   }
   .motion-toggle,
   figure button:focus-visible::after {
@@ -754,6 +877,9 @@ footer > a:hover {
   a[aria-current="true"] {
     text-decoration: underline;
     text-underline-offset: 4px;
+  }
+  .takes button.playing::before {
+    background: ButtonText;
   }
   .modes a svg,
   .plus {
@@ -783,11 +909,52 @@ footer > a:hover {
   .mast {
     gap: 16px;
   }
+  .org {
+    display: block;
+    margin: 1px 0 3px;
+  }
 }
 @media (max-width: 600px) {
   .modes a > span:first-of-type,
   .destination::before {
     display: none;
+  }
+}
+@media (max-width: 700px) {
+  .sources {
+    gap: 0 10px;
+  }
+  article {
+    grid-template-columns: 32px 1fr auto;
+    padding: 12px 0 16px;
+    gap: 0 12px;
+  }
+  article .pic,
+  article > :is(a, .sources) {
+    grid-row: 1;
+  }
+  article a {
+    font-size: 14px;
+    gap: 3px;
+  }
+  article p {
+    grid-column: 2 / -1;
+    margin: 0;
+  }
+}
+@media (max-width: 360px) {
+  article {
+    grid-template-columns: 1fr auto;
+    padding-top: 10px;
+  }
+  article .pic {
+    display: none;
+  }
+  article p {
+    grid-column: 1 / -1;
+  }
+  article > :is(a, .sources) {
+    grid-column: 2;
   }
 }
 @media (max-width: 640px) {
@@ -847,20 +1014,8 @@ footer > a:hover {
     line-height: 1.35;
     padding: 16px 0;
   }
-  summary .pic {
-    grid-row: 1/3;
-  }
-  .org {
-    grid-area: 2/2;
-  }
   .plus {
-    grid-area: 1/3/3/4;
-  }
-  #questions summary {
-    grid-template-columns: 32px 1fr 20px;
-  }
-  #questions .plus {
-    grid-row: 1;
+    grid-column: 3;
   }
   .more {
     margin: 0 12px 20px 44px;

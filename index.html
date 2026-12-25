@@ -27,8 +27,9 @@
         if (root.classList.contains("dark") === night) return;
         try {
           await (image || loadPrint(night)).decode();
+          if (isNight === night) delete root.dataset.printError;
         } catch {
-          return;
+          if (isNight === night) root.dataset.printError = String(night);
         }
         if (isNight === night && !root.classList.contains("turning")) {
           displayLight(night);
@@ -45,6 +46,12 @@
         const name = "images/rainier-" + (night ? "night" : "day");
         const large = matchMedia("(max-width: 850px)").matches ? "-mobile" : "@2x";
         image.fetchPriority = "high";
+        image.onerror = () => {
+          if (isNight === night) root.dataset.printError = String(night);
+        };
+        image.onload = () => {
+          if (isNight === night) delete root.dataset.printError;
+        };
         image.srcset = name + ".webp 1x, " + name + large + ".webp 2x";
         return image;
       }
@@ -169,7 +176,7 @@
               </p>
             </div>
             <p class="availability">
-              <span class="by-day">Have a project or team in mind? Let’s talk.</span>
+              <span class="by-day">Working on personal AI or building a team? Let’s talk.</span>
               <span class="by-night">I’m an ML engineer at Meta. Let’s talk.</span>
             </p>
             <div class="actions">
@@ -188,6 +195,11 @@
               <div class="plate daylight"></div>
               <div class="plate starlight"></div>
             </div>
+            <svg class="fallback" viewBox="0 0 1152 734" aria-hidden="true">
+              <path fill="currentColor" opacity=".08" d="M20 484 138 372 250 407 485 208 612 266 715 381 848 340 1132 419V485Z"/>
+              <path d="m160 443 323-233 44 16 79 37 97 151m-310-38 90-166 39 146m-122-85 89 43 32-39m-404 157 121-41 116 55 140-34 97 39 183-64 157 43M51 486h1050"/>
+              <path opacity=".45" d="M95 515h241m302-5h397M191 531h364m178-6h185M70 548h292m133-1h484M127 566h465m205-2h222M45 585h386m147-2h301M213 603h183m318-4h237"/>
+            </svg>
             <svg class="skyline" viewBox="0 0 1152 734" aria-hidden="true">
               <defs>
                 <clipPath id="ridge">
@@ -259,133 +271,94 @@
           </div>
           <div class="list" id="work">
             <h2>Selected work</h2>
-            <details>
-              <summary>
-                <svg aria-hidden="true" class="pic"><use href="#band" /></svg>
-                <span>Reading gestures from muscle signals</span>
-                <span class="org">Meta · 2022–present</span>
-                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
-              </summary>
-              <div class="more">
-                <p>
-                  Pinch your thumb and index finger together. The band recognizes that gesture from tiny
-                  electrical signals in your forearm. I designed how we trained the models, measured their
-                  speed on a hardware emulator, and reduced model weights to fewer than eight bits each
-                  to save power.
-                </p>
-                <a
-                  href="https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Read Meta’s launch post
-                  <svg aria-hidden="true"><use href="#out" /></svg>
-                </a>
-              </div>
-            </details>
-
-            <details>
-              <summary>
-                <svg aria-hidden="true" class="pic"><use href="#sound" /></svg>
-                <span>2× throughput for Alexa follow-ups</span>
-                <span class="org">Amazon · 2016–2022</span>
-                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
-              </summary>
-              <div class="more">
-                <p>
-                  I led the team that built Alexa’s follow-up suggestions. We doubled throughput to over
-                  200 requests per second by fetching context only when needed and simplifying the rules
-                  for suggesting a follow-up. I also worked on how Alexa interprets a question in light of
-                  earlier turns.
-                </p>
-                <a href="https://patents.google.com/patent/US11527237B1/en" target="_blank" rel="noopener">
-                  Read the patent
-                  <svg aria-hidden="true"><use href="#out" /></svg>
-                </a>
-              </div>
-            </details>
-
-            <details>
-              <summary>
-                <svg aria-hidden="true" class="pic"><use href="#chip" /></svg>
-                <span>Mixed-precision inference on Arm</span>
-                <span class="org">ExecuTorch · Open source</span>
-                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
-              </summary>
-              <div class="more">
-                <p>
-                  I worked with Arm on ExecuTorch, PyTorch’s runtime for devices. My change lets a
-                  fully connected layer run on the neural accelerator with 16-bit activations and 8-bit weights.
-                </p>
-                <a href="https://github.com/pytorch/executorch/pull/13801" target="_blank" rel="noopener">
-                  ExecuTorch PR #13801
-                  <svg aria-hidden="true"><use href="#out" /></svg>
-                </a>
-              </div>
-            </details>
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#band" /></svg>
+              <h3>Meta Neural Band <span class="org">ML engineer · <span>2022–present</span></span></h3>
+              <p>I trained models to read muscle signals at the wrist using fewer than 8 bits per weight.</p>
+              <a
+                href="https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/"
+                aria-label="Launch post for Meta Neural Band"
+                target="_blank"
+                rel="noopener"
+              >
+                Launch
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
+            </article>
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#sound" /></svg>
+              <h3>Amazon Alexa <span class="org">Senior engineer · <span>2016–2022</span></span></h3>
+              <p>I led follow-up suggestions to 2× throughput (200+ requests/s) by caching context on demand.</p>
+              <a
+                href="https://patents.google.com/patent/US11527237B1/en"
+                aria-label="User-system dialog expansion patent for Alexa"
+                target="_blank"
+                rel="noopener"
+              >
+                Dialogue patent
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
+            </article>
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#chip" /></svg>
+              <h3>ExecuTorch on Arm <span class="org">PyTorch contributor</span></h3>
+              <p>I added support for <span>16-bit</span> activations and <span>8-bit</span> weights in fully connected layers.</p>
+              <a
+                href="https://github.com/pytorch/executorch/pull/13801"
+                aria-label="Code for ExecuTorch on Arm, GitHub pull request 13801"
+                target="_blank"
+                rel="noopener"
+              >
+                Code
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
+            </article>
           </div>
           <div class="list" id="projects">
             <h2>Projects</h2>
-            <details>
-              <summary>
-                <svg aria-hidden="true" class="pic"><use href="#road" /></svg>
-                <span>Bengaluru’s road to 12 million vehicles</span>
-                <span class="org">Data story</span>
-                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
-              </summary>
-              <div class="more">
-                <p>
-                  How did Bengaluru end up with more than 12 million registered vehicles? I traced the rise of
-                  two-wheelers and the changing mix of traffic in an interactive visual history.
-                </p>
-                <a href="projects/bangalore-vehicles/index.html">
-                  Explore the story
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#dialog" /></svg>
+              <h3>Muse in the Wild</h3>
+              <p>I collected twelve ways people use a personal AI agent, with prompts you can try.</p>
+              <a
+                href="https://muse.ai/s/muse-in-the-wild-rxi6sexixhxl8xjr"
+                aria-label="Read Muse in the Wild"
+                target="_blank"
+                rel="noopener"
+              >
+                Read
+                <svg aria-hidden="true"><use href="#out" /></svg>
+              </a>
+            </article>
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#road" /></svg>
+              <h3>Bengaluru in motion</h3>
+              <p>I traced Bengaluru’s growth to 12.3 million vehicles through 23 years of registrations.</p>
+              <a href="projects/bangalore-vehicles/index.html" aria-label="Story of Bengaluru’s vehicles">
+                Story
+                <svg aria-hidden="true"><use href="#arrow" /></svg>
+              </a>
+            </article>
+            <article>
+              <svg aria-hidden="true" class="pic"><use href="#receipt" /></svg>
+              <h3>Expense Explorer</h3>
+              <p>Find patterns in bank statements. Choose “Try Demo” to explore sample data without an upload.</p>
+              <div class="sources">
+                <a href="projects/expense-explorer/index.html" aria-label="Open Expense Explorer">
+                  Open
                   <svg aria-hidden="true"><use href="#arrow" /></svg>
                 </a>
-              </div>
-            </details>
-
-            <details>
-              <summary>
-                <svg aria-hidden="true" class="pic"><use href="#receipt" /></svg>
-                <span>Expense Explorer</span>
-                <span class="org">Personal finance</span>
-                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
-              </summary>
-              <div class="more">
-                <p>
-                  I built a tool that reads PDF statements and flags spending patterns. Choose “Try Demo”
-                  to explore sample transactions without uploading a statement.
-                </p>
-                <a href="projects/expense-explorer/index.html">
-                  Open the project
-                  <svg aria-hidden="true"><use href="#arrow" /></svg>
-                </a>
-                <a href="https://github.com/Ninja91/ExpenseExplorer" target="_blank" rel="noopener">
-                  Source code
+                <a
+                  href="https://github.com/Ninja91/ExpenseExplorer"
+                  aria-label="Code for Expense Explorer on GitHub"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Code
                   <svg aria-hidden="true"><use href="#out" /></svg>
                 </a>
               </div>
-            </details>
-
-            <details>
-              <summary>
-                <svg aria-hidden="true" class="pic"><use href="#dialog" /></svg>
-                <span>Muse in the Wild</span>
-                <span class="org">Personal AI</span>
-                <svg aria-hidden="true" class="plus"><use href="#plus" /></svg>
-              </summary>
-              <div class="more">
-                <p>
-                  I collected twelve examples of how people use a personal AI agent, with walkthroughs and
-                  prompts you can try.
-                </p>
-                <a href="https://muse.ai/s/muse-in-the-wild-rxi6sexixhxl8xjr" target="_blank" rel="noopener">
-                  View the collection
-                  <svg aria-hidden="true"><use href="#out" /></svg>
-                </a>
-              </div>
-            </details>
+            </article>
           </div>
           <a class="tease" href="#piano">
             <span class="label">
@@ -393,7 +366,7 @@
               After hours
             </span>
             <span class="quote">
-              If I play the same wrong note every day, will my AI learn the mistake or point it out?
+              If I play the same note late every day, will my AI hear a mistake or learn my style?
             </span>
             <svg aria-hidden="true" class="go"><use href="#arrow" /></svg>
           </a>
@@ -415,10 +388,25 @@
               </summary>
               <div class="more">
                 <p>
-                  I play piano. If I keep arriving late on the same note, a model might decide that’s my
-                  style. I’d like it to play two versions back to me and ask which one I meant. What would it
-                  need to learn about me to know when to ask?
+                  Two synthesized takes of five notes. In the second, the fourth note arrives 160 milliseconds late.
                 </p>
+                <div class="takes" hidden>
+                  <button type="button" aria-label="Play even timing">
+                    Even timing
+                    <svg aria-hidden="true" viewBox="0 0 92 24">
+                      <path d="M3 21h6" /><path d="M23 12h6" /><path d="M43 9h6" />
+                      <path d="M63 2h6" /><path d="M83 5h6" />
+                    </svg>
+                  </button>
+                  <button type="button" aria-label="Play late fourth note">
+                    Late fourth note
+                    <svg aria-hidden="true" viewBox="0 0 92 24">
+                      <path d="M3 21h6" /><path d="M23 12h6" /><path d="M43 9h6" />
+                      <path d="M71 2h6" /><path d="M83 5h6" />
+                    </svg>
+                  </button>
+                </div>
+                <p>After a hundred mornings, should my AI help me fix the timing or learn to wait for me?</p>
               </div>
             </details>
 
@@ -487,6 +475,83 @@
       const work = document.querySelector("#work");
       const projects = document.querySelector("#projects");
       const piano = document.querySelector("#piano");
+      const takes = piano.querySelector(".takes");
+      let playing;
+      function stopTake() {
+        if (!playing) return;
+        playing.audio.close();
+        playing.button.classList.remove("playing");
+        playing.button.setAttribute("aria-label", playing.label);
+        for (const mark of playing.marks) mark.cancel();
+        playing = null;
+      }
+      if (window.AudioContext) {
+        takes.hidden = false;
+        [...takes.children].forEach((button, take) => {
+          button.onclick = async () => {
+            const stopping = playing?.button === button;
+            stopTake();
+            if (stopping) return;
+
+            let audio;
+            try {
+              audio = new AudioContext();
+            } catch {
+              takes.hidden = true;
+              return;
+            }
+            const label = button.getAttribute("aria-label");
+            const marks = [];
+            playing = { audio, button, label, marks };
+            button.classList.add("playing");
+            button.setAttribute("aria-label", label.replace("Play", "Stop"));
+            try {
+              await audio.resume();
+            } catch {
+              if (playing?.audio === audio) stopTake();
+              return;
+            }
+            if (playing?.audio !== audio) return;
+            // Two takes of the same phrase, with only the fourth onset changed.
+            const start = audio.currentTime + 0.03;
+            const ticks = button.querySelectorAll("path");
+            const highlight = button.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const notes = [293.66, 440, 493.88, 659.26, 587.33];
+            notes.forEach((hz, i) => {
+              const at = start + i * 0.4 + (i === 3 ? take * 0.16 : 0);
+              if (highlight) {
+                marks.push(ticks[i].animate(
+                  [{ strokeWidth: 7 }, { strokeWidth: 3 }],
+                  { duration: 330, delay: 1000 * (at - audio.currentTime), easing: "ease-out" },
+                ));
+              }
+              // Higher harmonics die away sooner, as in a struck string.
+              for (const [partial, level, decay] of [[1, 0.08, 1.35], [2, 0.028, 0.75], [3, 0.013, 0.42], [4, 0.006, 0.22]]) {
+                const note = audio.createOscillator();
+                const volume = audio.createGain();
+                note.frequency.value = hz * partial;
+                note.connect(volume).connect(audio.destination);
+                volume.gain.setValueAtTime(0, at);
+                volume.gain.linearRampToValueAtTime(level, at + 0.005);
+                volume.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+                note.start(at);
+                note.stop(at + decay + 0.01);
+                if (i === notes.length - 1 && partial === 1) {
+                  note.onended = () => {
+                    if (playing?.audio === audio) stopTake();
+                  };
+                }
+              }
+            });
+          };
+        });
+        piano.addEventListener("toggle", () => {
+          if (!piano.open) stopTake();
+        });
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) stopTake();
+        });
+      }
       const announcement = document.querySelector('[role="status"]');
       const workLink = document.querySelector('.tabs a[href="#work"]');
 
@@ -501,6 +566,7 @@
           hash = history.state.portfolioView;
         }
         isNight = nightRoutes.includes(hash);
+        if (!isNight) stopTake();
         root.classList.toggle("night", isNight);
         switchLight(isNight);
         // Back and Forward restore the archive from the URL.
@@ -520,6 +586,10 @@
       document.body.classList.add("enhanced");
       showSection(location.hash);
 
+      function firstEntry() {
+        return isNight ? piano.querySelector("summary") : work.querySelector("a");
+      }
+
       function focusSection(target) {
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: "nearest" });
@@ -533,7 +603,7 @@
           return;
         }
         if (history.state?.focusSummary) {
-          const first = (isNight ? piano : work).querySelector("summary");
+          const first = firstEntry();
           const short = first.getBoundingClientRect().bottom + scrollY > innerHeight;
           focusSection(short ? first : document.querySelector(".modes [aria-current=true]"));
           return;
@@ -561,7 +631,7 @@
           if (link.classList.contains("tease")) {
             focusSection(hash === "#piano" ? piano.querySelector("summary") : workLink);
           } else if (link.closest(".modes") && !document.activeElement.closest("figure")) {
-            const first = (isNight ? piano : work).querySelector("summary");
+            const first = firstEntry();
             if (first.getBoundingClientRect().bottom <= innerHeight) return;
             if (event.detail) first.scrollIntoView({ block: "nearest" });
             else {
