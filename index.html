@@ -15,12 +15,15 @@
       const nightRoutes = ["#night", "#ideas", "#questions", "#piano"];
       const sharedRoutes = ["#contact", "#resume", "#about", "#socials"];
       const theme = document.querySelector('meta[name="theme-color"]');
-      function setMode(hash) {
-        const night = nightRoutes.includes(hash);
-        document.documentElement.classList.toggle("night", night);
+      const root = document.documentElement;
+      let isNight = nightRoutes.includes(history.state?.portfolioView ?? location.hash);
+      function displayMode(night) {
+        root.classList.toggle("night", night);
         theme.content = night ? "#161f2a" : "#faf9f5";
       }
-      setMode(history.state?.portfolioView ?? location.hash);
+      // Navigation stays instant until the optional animation script is ready.
+      let switchLight = displayMode;
+      displayMode(isNight);
     </script>
     <link rel="icon" href="images/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="assets/webfonts/sound.woff2" as="font" type="font/woff2" crossorigin />
@@ -143,7 +146,63 @@
               </a>
             </div>
           </div>
-          <figure aria-hidden="true"></figure>
+          <figure aria-hidden="true">
+            <div class="print" aria-hidden="true">
+              <div class="plate daylight"></div>
+              <div class="plate starlight"></div>
+            </div>
+            <svg class="skyline" viewBox="0 0 1152 734" aria-hidden="true">
+              <defs>
+                <clipPath id="ridge">
+                  <path d="M675 0H916V275 L903 282 890 291 874 302 861 306 851 305 844 303 837 309 829 312 811 319 801 316 790 314 775 304 752 299 738 296 733 296 722 283 710 269 692 249 675 242Z"/>
+                </clipPath>
+                <radialGradient id="last-light">
+                  <stop stop-color="#ffb054" stop-opacity=".85"/>
+                  <stop offset=".43" stop-color="#ff995c" stop-opacity=".38"/>
+                  <stop offset="1" stop-color="#ff956a" stop-opacity="0"/>
+                </radialGradient>
+                <mask id="sun-lines">
+                  <circle fill="white" cx="785" cy="175" r="72"/>
+                  <path fill="black" d="M846 166h18v3h-18zM831 172h32v1.5h-32zM711 201h53v1.8h-53zM710 208h18v3h-18zM799 220h60v4h-60z"/>
+                </mask>
+              </defs>
+              <ellipse cx="800" cy="309" rx="215" ry="136" fill="url(#last-light)" style="opacity:var(--glow)"/>
+              <g clip-path="url(#ridge)">
+                <g class="solar">
+                  <circle cx="785" cy="175" r="73" fill="#e45126" mask="url(#sun-lines)"/>
+                </g>
+                <path class="lunar" fill="#ffe2a4" d="M768 105A72 72 0 1 0 843 217A69 69 0 0 1 768 105Z"/>
+              </g>
+              <g class="stars" fill="#151f29">
+                <circle cx="157" cy="211" r="8"/><circle cx="277" cy="221" r="4"/>
+                <circle cx="373" cy="110" r="8"/><circle cx="431" cy="64" r="4"/>
+                <circle cx="638" cy="63" r="8"/><circle cx="682" cy="77" r="4"/>
+                <circle cx="931" cy="227" r="8"/><circle cx="963" cy="44" r="4"/>
+              </g>
+              <g class="lamps" fill="#161f2a">
+                <circle cx="212" cy="465" r="3.8"/><circle cx="365" cy="467" r="3.3"/>
+                <circle cx="616" cy="465" r="4.5"/><circle cx="712" cy="465" r="4"/>
+                <circle cx="809" cy="468" r="4"/><circle cx="883" cy="467" r="2.7"/>
+              </g>
+            </svg>
+            <span class="passage">
+              <svg viewBox="400 457 90 82" style="fill:currentColor;stroke:none">
+                <g class="hull">
+                  <path d="M415 515H475L464 523H426Z M444 517l1-52h1l.5 52Z M423 511.5L442 480l-.5 31.5Z"/>
+                  <path d="M450 472L470 511.5H450Z" opacity=".77"/>
+                </g>
+                <path opacity=".35" d="M431 526h34l-6 1.6h-31ZM436 530h14l9 1-30 .6Z"/>
+                <path opacity=".23" d="M402 524h26l-7 1-17 .4ZM410 528h15l-4 1Z"/>
+              </svg>
+            </span>
+            <svg class="flock" viewBox="170 144 190 96">
+              <g transform="translate(195 184) scale(.45)" opacity=".61"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(225 211) scale(.68)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(276 182)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(333 177) scale(.56)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(320 209) scale(.45)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+            </svg>
+          </figure>
         </section>
         <section class="by-day" id="archive" aria-label="Portfolio">
           <div class="heading">
@@ -383,22 +442,24 @@
       const workLink = document.querySelector('.tabs a[href="#work"]');
 
       let archive = "#work";
+      let pendingFocus = null;
       function showSection(hash) {
         // The same contact and résumé anchors can be reached from either view.
         if (sharedRoutes.includes(hash)) {
           if (!history.state?.portfolioView) {
-            const portfolioView = document.documentElement.classList.contains("night") ? "#night" : archive;
+            const portfolioView = isNight ? "#night" : archive;
             history.replaceState({ portfolioView }, "");
           }
           hash = history.state.portfolioView;
         }
-        setMode(hash);
-        const night = nightRoutes.includes(hash);
+        pendingFocus = null;
+        isNight = nightRoutes.includes(hash);
+        switchLight(isNight);
         // Remember the last archive selection while reading the night pages.
-        if (!night) archive = hash === "#projects" ? "#projects" : "#work";
+        if (!isNight) archive = hash === "#projects" ? "#projects" : "#work";
         work.hidden = archive !== "#work";
         projects.hidden = archive !== "#projects";
-        const mode = night ? "#night" : "#day";
+        const mode = isNight ? "#night" : "#day";
         for (const link of document.querySelectorAll(".modes a, .tabs a")) {
           link.setAttribute("aria-current", String(link.hash === mode || link.hash === archive));
         }
@@ -412,6 +473,10 @@
       showSection(location.hash);
 
       function focusSection(target) {
+        if (root.classList.contains("turning") && !target.getClientRects().length) {
+          pendingFocus = target;
+          return;
+        }
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: "nearest" });
       }
@@ -420,7 +485,7 @@
         const previous = new URL(event.oldURL).hash;
         showSection(location.hash);
         if (document.activeElement.closest(".modes")) return;
-        if (previous === "#piano" && !document.documentElement.classList.contains("night")) {
+        if (previous === "#piano" && !isNight) {
           focusSection(document.querySelector('a[href="#piano"]'));
         } else if (location.hash === "#piano") {
           focusSection(piano.querySelector("summary"));
@@ -453,6 +518,14 @@
       }
       updateTime();
       setInterval(updateTime, 30000);
+
+      function loadScene() {
+        const script = document.createElement("script");
+        script.fetchPriority = "low";
+        script.src = "assets/js/rainier.js";
+        document.head.append(script);
+      }
+      window.addEventListener("load", () => (window.requestIdleCallback || setTimeout)(loadScene), { once: true });
 
       if (location.hostname === "nitinjain.me")
         window.addEventListener(
