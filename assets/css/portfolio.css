@@ -19,12 +19,21 @@
   src: local(Arial);
   size-adjust: 97.5%;
 }
-/* Interpolate the inks with the paper, except at the contrast crossover. */
+/* The sky and type share one reversible timeline. */
 @property --ink { syntax: "<color>"; inherits: true; initial-value: #212626; }
 @property --copy { syntax: "<color>"; inherits: true; initial-value: #3f4746; }
 @property --quiet { syntax: "<color>"; inherits: true; initial-value: #616764; }
 @property --signal { syntax: "<color>"; inherits: true; initial-value: #b33e1a; }
 @property --light { syntax: "<color>"; inherits: true; initial-value: #e45126; }
+@property --gold { syntax: "<color>"; inherits: false; initial-value: #fbf9f5; }
+@property --peach { syntax: "<color>"; inherits: false; initial-value: #fbf9f5; }
+@property --rose { syntax: "<color>"; inherits: false; initial-value: #fbf9f5; }
+@property --dusk { syntax: "<color>"; inherits: false; initial-value: #fbf9f5; }
+@property --blue { syntax: "<color>"; inherits: false; initial-value: #fbf9f5; }
+@property --edge { syntax: "<color>"; inherits: false; initial-value: #fbf9f5; }
+@property --drop { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --shadow { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
+@property --slant { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @property --night-opacity { syntax: "<number>"; inherits: true; initial-value: 0; }
 :root {
   --serif: Sound, "Times New Roman", Georgia, serif;
@@ -104,9 +113,14 @@ body {
 }
 .turning body {
   --line: color-mix(in srgb, currentColor 19%, transparent);
+  --source: var(--sun-x) calc(var(--sun-y) + var(--drop));
+  background-image:
+    linear-gradient(transparent var(--shore), var(--edge) var(--foot)),
+    radial-gradient(circle var(--radius) at var(--source),
+      var(--gold), var(--peach) 12%, var(--rose) 25%, var(--dusk) 41%, var(--blue) 64%, var(--edge));
 }
 figure {
-  background: #fbf9f5;
+  background: var(--paper);
 }
 #resume {
   scroll-margin-top: min(26rem, 55vh);
@@ -200,6 +214,7 @@ header,
 }
 .mast {
   gap: 20px;
+  color: var(--ink);
 }
 .mark {
   width: 46px;
@@ -264,10 +279,39 @@ h1 {
   margin: 0 0 12px -0.035em;
 }
 
-.night h1 span {
-  font-style: italic;
-  letter-spacing: -0.055em;
+h1 span {
+  display: inline-block;
   vertical-align: top;
+}
+.surname {
+  transform-origin: 50% 79%;
+}
+h1 > span:first-child,
+.surname span {
+  margin-inline: -0.1em;
+  padding-inline: 0.1em;
+}
+.dark .surname {
+  transform: skewX(-9deg);
+}
+.turning .surname {
+  will-change: transform;
+  transform: skewX(var(--slant));
+}
+/* Clip on the inner span so the surname can tilt without losing its ink. */
+@media (forced-colors: none) {
+  .turning h1 > span:first-child,
+  .turning .surname span {
+    background: radial-gradient(circle var(--radius) at var(--source), var(--ink) var(--shadow), var(--copy) var(--shadow));
+    background-position: var(--offset);
+    background-size: var(--sheet);
+    background-clip: text;
+    color: transparent;
+  }
+}
+.bio > span {
+  display: block;
+  margin-bottom: 1px;
 }
 .bio {
   font-size: clamp(16px, 1.75vw, 20px);
@@ -279,11 +323,12 @@ h1 {
 }
 .availability {
   text-wrap: balance;
-  margin-top: 16px;
+  margin-top: 14px;
   color: var(--copy);
 }
 .actions {
   gap: 24px;
+  color: var(--ink);
 }
 .actions a:first-child {
   color: var(--signal);
@@ -291,21 +336,24 @@ h1 {
 .actions a:first-child span {
   border-bottom: 1px solid currentColor;
 }
-.actions a:first-child:hover {
-  color: var(--ink);
+.actions a:hover {
+  color: var(--signal);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
+.actions a:hover svg { transform: none; }
+.actions a:first-child:hover span { border-color: transparent; }
+.modes a[aria-current="true"]:hover { color: var(--ink); }
 /* Reserve room for either biography to keep the scene still during navigation. */
-.biography,
-.availability {
+.biography {
   display: grid;
   align-items: center;
 }
-.biography > *,
-.availability > * {
+.biography > * {
   grid-area: 1 / 1;
 }
-html:not(.night) .intro .by-night,
-.night .intro .by-day {
+html:not(.dark) .intro .by-night,
+.dark .intro .by-day {
   visibility: hidden;
 }
 figure {
@@ -325,7 +373,6 @@ figure {
 .skyline,
 .fallback,
 .night-field,
-.veil,
 .surface {
   position: absolute;
   inset: 0;
@@ -380,42 +427,28 @@ html.dark:not(.turning) .daylight {
   position: absolute;
   left: var(--x);
   top: var(--y);
-  width: 4%;
-  height: 1.5px;
+  width: 5%;
+  height: 1px;
   transform: translateX(-50%);
-  color: #ad581d;
-  background: currentColor;
-  box-shadow: -8px 4px, 5px -3px, 10px 2px;
-}
-.dark .surface::after { color: #9a8356; }
-.starlight {
-  opacity: 1;
+  background: var(--light);
+  box-shadow: -7px -3px var(--light), 5px 3px var(--light);
+  opacity: 0.8;
 }
 .night-field {
-  background: #151f29;
   opacity: 0;
 }
 .dark .night-field { opacity: 1; }
 .turning .night-field { opacity: var(--night-opacity); }
-.lake-shift,
-.reflection {
-  position: absolute;
-  inset: 0;
-  background: inherit;
-  opacity: 0;
+.turning figure > .print { opacity: calc(1 - var(--night-opacity)); }
+.print canvas {
+  display: none;
+  width: 100%;
+  height: 100%;
 }
-/* Offset the opposing brushstrokes so they don't cancel out at dusk. */
-.lake-shift {
-  clip-path: inset(65% 0 9%);
-  transform: translateY(0.55%);
-}
-.reflection {
-  transform: translateX(17%);
-  mask-image: radial-gradient(ellipse 8.4% 15% at 51% 78%, black 48%, transparent 100%);
-  clip-path: inset(65% 0 0);
-}
-.skyline,
-.veil {
+.turning figure { background: transparent; }
+.turning .print canvas { display: block; }
+.turning .plate:has(+ canvas) { display: none; }
+.skyline {
   fill: none;
   stroke: none;
 }
@@ -438,18 +471,8 @@ html[data-print-error] .surface {
 html:not(.dark) .lunar {
   transform: translateY(32%);
 }
-.afterglow,
-.lamps circle {
+.afterglow {
   opacity: 0;
-}
-.dark .starlight,
-.dark .stars,
-.dark .lamps {
-  opacity: 1;
-}
-.stars, .lamps { opacity: 1; }
-.stars circle {
-  opacity: 0.1;
 }
 .passage,
 .flock {
@@ -491,71 +514,14 @@ figure button {
   border-radius: 50%;
   outline-offset: 3px;
 }
-.motion-toggle {
-  width: 44px;
-  height: 44px;
-  bottom: 3%;
-  right: 8%;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  outline-offset: -4px;
-  background: radial-gradient(circle closest-side, var(--paper) 35%, transparent 61%);
-}
-.turning .motion-toggle {
-  --paper: transparent;
-}
-@media (hover: hover) {
-  .sky-switch::before {
-    content: "";
-    position: absolute;
-    inset: -33%;
-    background: radial-gradient(closest-side, var(--light), transparent);
-    opacity: 0;
-    transition: opacity 0.35s ease-out;
-  }
-  html:not(.turning) .sky-switch:hover::before {
-    opacity: 0.25;
-  }
-}
-/* A single faint ring hints at the sky switch on touchscreens. */
-@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  .sky-switch::before {
-    content: "";
-    position: absolute;
-    inset: -4%;
-    border: 1px solid var(--light);
-    border-radius: 50%;
-    opacity: 0;
-    animation: hint 1.8s ease-out 1.8s;
-  }
-  figure:has(.paused) .sky-switch::before {
-    visibility: hidden;
-  }
-  @keyframes hint {
-    30% { opacity: 0.4; }
-    to { transform: scale(1.4); opacity: 0; }
-  }
-}
 /* Keep the changing sun and moon tappable all the way to the ridge. */
 .turning .sky-switch::before {
   content: "";
   position: absolute;
   inset: 0 0 -50%;
   border-radius: 0;
-  animation: none;
   opacity: 0;
 }
-.motion-toggle:disabled {
-  display: none;
-}
-.motion-toggle::before {
-  content: "";
-  width: 5px;
-  height: 11px;
-  border-inline: 2px solid;
-}
-.motion-toggle.paused::before,
 .takes button::before {
   content: "";
   width: 0;
@@ -602,11 +568,6 @@ figure button:focus-visible::after {
   outline: 2px solid var(--signal);
 }
 
-@media (min-width: 641px) {
-  .intro .bio {
-    text-wrap: balance;
-  }
-}
 .tabs {
   gap: clamp(20px, 3vw, 40px);
 }
@@ -885,7 +846,6 @@ footer > a:hover {
     forced-color-adjust: none;
     mask-image: none;
   }
-  .motion-toggle,
   figure button:focus-visible::after {
     forced-color-adjust: auto;
   }
@@ -1014,7 +974,6 @@ footer > a:hover {
     margin: 0;
   }
   .availability {
-    margin-top: 16px;
     font-size: 15px;
   }
   .actions {
