@@ -21,38 +21,44 @@
         root.classList.toggle("dark", night);
         theme.content = night ? "#151f29" : "#fbf9f5";
       }
-      // Keep the visible print until the other one can be painted, even before motion loads.
+      // The requested palette stays usable while a print loads or fails.
       let syncMotion;
       async function showStill(night, image) {
-        if (root.classList.contains("dark") === night) return;
+        image ||= loadPrint(night);
+        displayLight(night);
+        if (!image.complete || !image.naturalWidth) root.dataset.printError = String(night);
+        else delete root.dataset.printError;
+        syncMotion?.();
         try {
-          await (image || loadPrint(night)).decode();
+          await image.decode();
           if (isNight === night) delete root.dataset.printError;
         } catch {
           if (isNight === night) root.dataset.printError = String(night);
         }
-        if (isNight === night && !root.classList.contains("turning")) {
-          displayLight(night);
-          syncMotion?.();
-        }
+        if (isNight === night) syncMotion?.();
       }
       let switchLight = showStill;
       root.classList.toggle("night", isNight);
       displayLight(isNight);
 
       // Start the requested print alongside the fonts, before the stylesheet arrives.
+      const prints = new Map();
       function loadPrint(night) {
-        const image = new Image();
         const name = "images/rainier-" + (night ? "night" : "day");
         const large = matchMedia("(max-width: 850px)").matches ? "-mobile" : "@2x";
+        const sources = name + ".webp 1x, " + name + large + ".webp 2x";
+        if (prints.has(sources)) return prints.get(sources);
+        const image = new Image();
         image.fetchPriority = "high";
         image.onerror = () => {
+          if (prints.get(sources) === image) prints.delete(sources);
           if (isNight === night) root.dataset.printError = String(night);
         };
         image.onload = () => {
           if (isNight === night) delete root.dataset.printError;
         };
-        image.srcset = name + ".webp 1x, " + name + large + ".webp 2x";
+        image.srcset = sources;
+        prints.set(sources, image);
         return image;
       }
       loadPrint(isNight);
@@ -94,6 +100,7 @@
     </script>
   </head>
   <body id="day">
+    <div class="night-paper" aria-hidden="true"></div>
     <svg aria-hidden="true" style="display: none">
       <symbol id="mail" viewBox="0 0 24 24">
         <rect x="2.5" y="5" width="19" height="14" rx="2" />
@@ -171,8 +178,8 @@
                 Meta&nbsp;Neural&nbsp;Band from research to launch.
               </p>
               <p class="by-night bio">
-                I want an AI that learns on my own device overnight and asks me a better question in the
-                morning.
+                I want a local model that learns from my day overnight, then asks me a better question in
+                the morning.
               </p>
             </div>
             <p class="availability">
@@ -195,7 +202,29 @@
               <div class="plate daylight">
                 <span class="lake-shift"></span><span class="reflection"></span>
               </div>
-              <div class="plate starlight"><span class="reflection"></span></div>
+            </div>
+            <svg aria-hidden="true" class="flock" viewBox="170 144 190 96">
+              <g transform="translate(195 184) scale(.45)" opacity=".61"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(225 211) scale(.68)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(276 182)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(333 177) scale(.56)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+              <g transform="translate(320 209) scale(.45)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
+            </svg>
+            <div class="night-field" aria-hidden="true">
+              <div class="print"><div class="plate starlight"><span class="reflection"></span></div></div>
+              <svg class="veil" viewBox="0 0 1152 734">
+              <g class="stars" fill="#151f29">
+                <circle cx="157" cy="211" r="8"/><circle cx="277" cy="221" r="4"/>
+                <circle cx="373" cy="110" r="8"/><circle cx="431" cy="64" r="4"/>
+                <circle cx="638" cy="63" r="8"/><circle cx="682" cy="77" r="4"/>
+                <circle cx="931" cy="227" r="8"/><circle cx="963" cy="44" r="4"/>
+              </g>
+              <g class="lamps" fill="#161f2a">
+                <circle cx="212" cy="465" r="3.8"/><circle cx="365" cy="467" r="3.3"/>
+                <circle cx="616" cy="465" r="4.5"/><circle cx="712" cy="465" r="4"/>
+                <circle cx="809" cy="468" r="4"/><circle cx="883" cy="467" r="2.7"/>
+              </g>
+              </svg>
             </div>
             <svg class="fallback" viewBox="0 0 1152 734" aria-hidden="true">
               <path fill="currentColor" opacity=".08" d="M20 484 138 372 250 407 485 208 612 266 715 381 848 340 1132 419V485Z"/>
@@ -228,17 +257,6 @@
                 </g>
                 <path class="lunar" fill="#ffe2a4" d="M768 105A72 72 0 1 0 843 217A69 69 0 0 1 768 105Z"/>
               </g>
-              <g class="stars" fill="#151f29">
-                <circle cx="157" cy="211" r="8"/><circle cx="277" cy="221" r="4"/>
-                <circle cx="373" cy="110" r="8"/><circle cx="431" cy="64" r="4"/>
-                <circle cx="638" cy="63" r="8"/><circle cx="682" cy="77" r="4"/>
-                <circle cx="931" cy="227" r="8"/><circle cx="963" cy="44" r="4"/>
-              </g>
-              <g class="lamps" fill="#161f2a">
-                <circle cx="212" cy="465" r="3.8"/><circle cx="365" cy="467" r="3.3"/>
-                <circle cx="616" cy="465" r="4.5"/><circle cx="712" cy="465" r="4"/>
-                <circle cx="809" cy="468" r="4"/><circle cx="883" cy="467" r="2.7"/>
-              </g>
             </svg>
             <span class="passage" aria-hidden="true">
               <svg viewBox="400 457 90 82" style="fill:currentColor;stroke:none">
@@ -250,13 +268,6 @@
                 <path opacity=".23" d="M402 524h26l-7 1-17 .4ZM410 528h15l-4 1Z"/>
               </svg>
             </span>
-            <svg aria-hidden="true" class="flock" viewBox="170 144 190 96">
-              <g transform="translate(195 184) scale(.45)" opacity=".61"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(225 211) scale(.68)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(276 182)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(333 177) scale(.56)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-              <g transform="translate(320 209) scale(.45)"><path d="M-17-8-6-7 0 0 8-9 16-9"/></g>
-            </svg>
             <span class="surface" aria-hidden="true"></span>
           </figure>
         </section>
@@ -326,7 +337,7 @@
             <h2>Projects</h2>
             <article>
               <svg aria-hidden="true" class="pic"><use href="#dialog" /></svg>
-              <h3>Muse in the Wild</h3>
+              <div class="entry-title"><h3>Muse in the Wild</h3><span class="org">Example collection</span></div>
               <p>I collected twelve ways people use a personal AI agent, with prompts you can try.</p>
               <a
                 href="https://muse.ai/s/muse-in-the-wild-rxi6sexixhxl8xjr"
@@ -340,7 +351,7 @@
             </article>
             <article>
               <svg aria-hidden="true" class="pic"><use href="#road" /></svg>
-              <h3>Bengaluru in motion</h3>
+              <div class="entry-title"><h3>Bengaluru in motion</h3><span class="org">Data story</span></div>
               <p>I traced Bengaluru’s growth to 12.3 million vehicles through 23 years of registrations.</p>
               <a href="projects/bangalore-vehicles/index.html" aria-label="Story of Bengaluru’s vehicles">
                 Story
@@ -349,8 +360,8 @@
             </article>
             <article>
               <svg aria-hidden="true" class="pic"><use href="#receipt" /></svg>
-              <h3>Expense Explorer</h3>
-              <p>Find patterns in bank statements. Choose “Try Demo” to explore sample data without an upload.</p>
+              <div class="entry-title"><h3>Expense Explorer</h3><span class="org">Prototype</span></div>
+              <p>Try Demo to explore a duplicate charge, recurring subscriptions and spending by category. No upload needed.</p>
               <div class="sources">
                 <a href="projects/expense-explorer/index.html" aria-label="Open Expense Explorer">
                   Open

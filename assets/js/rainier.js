@@ -166,77 +166,64 @@
   }
 
   function buildScene() {
-    const light = [
-      { opacity: 0, offset: 0.19, easing: "cubic-bezier(.84,0,.16,1)" },
-      { opacity: 1, offset: 0.81 },
+    const bounds = scene.getBoundingClientRect();
+    const height = document.body.scrollHeight + innerHeight;
+    const slope = 0.08, viewTop = scrollY, viewBottom = scrollY + innerHeight;
+    const top = Math.max(viewTop, Math.min(viewBottom, bounds.top + scrollY));
+    const bottom = Math.max(top, Math.min(viewBottom, bounds.bottom + scrollY));
+    // Move briskly through text and spend about 700 ms on the landscape.
+    const stops = [
+      [0.18, viewBottom + innerWidth * slope],
+      [0.255, bottom],
+      [0.547, top],
+      [0.622, viewTop - innerWidth * slope],
+      [0.70, -height],
     ];
+    const edge = (left, origin, width) => stops.map(([offset, front]) => {
+      const leftY = front + slope * (left - innerWidth / 2) - origin;
+      const rightY = front + slope * (left + width - innerWidth / 2) - origin;
+      return {
+        offset,
+        clipPath: "polygon(-2px " + height + "px," + (width + 2) + "px " + height +
+          "px," + (width + 2) + "px " + rightY + "px,-2px " + leftY + "px)",
+      };
+    });
+    track(document.querySelector(".night-paper"), edge(0,0,innerWidth));
+    track(scene.querySelector(".night-field"), edge(bounds.left+scrollX,bounds.top+scrollY,bounds.width));
+    const changeAt = (node) => {
+      const box = node.getBoundingClientRect();
+      const front = box.top + box.height/2 + scrollY - slope*(box.left+box.width/2-innerWidth/2);
+      for (let i = 0; i < stops.length - 1; i++) {
+        const [start, high] = stops[i], [end, low] = stops[i+1];
+        if (front <= high && front >= low) return start + (high - front) / (high - low || 1) * (end - start);
+      }
+      return 0.5;
+    };
+    const swap = (day, night) => {
+      const at = changeAt(day.parentElement);
+      track(day, [{visibility:"visible",offset:at-0.001,easing:"step-end"},{visibility:"hidden",offset:at}]);
+      track(night, [{visibility:"hidden",offset:at-0.001,easing:"step-end"},{visibility:"visible",offset:at}]);
+    };
+    swap(document.querySelector(".bio.by-day"),document.querySelector(".bio.by-night"));
+    swap(document.querySelector(".availability .by-day"),document.querySelector(".availability .by-night"));
+    const name = document.querySelector("h1 span"), at = changeAt(name);
+    track(name,[{fontStyle:"normal",offset:at-0.001,easing:"step-end"},{fontStyle:"italic",offset:at}]);
     const reflection = [
       { opacity: 0, offset: 0.09, easing: "ease-in-out" },
       { opacity: 1, offset: 0.47 },
       { opacity: 1, offset: 0.6, easing: "ease-in-out" },
       { opacity: 0, offset: 0.98 },
     ];
-    // Animate paper color directly so reverse playback paints the entire page.
-    const ease = (t, x) => {
-      t = Math.max(0, Math.min(1, t));
-      let lo = 0, hi = 1;
-      for (let i = 0; i < 20; i++) {
-        const u = (lo + hi) / 2;
-        const at = 3 * u * (1 - u) * (x * (1 - u) + (1 - x) * u) + u ** 3;
-        if (at < t) lo = u;
-        else hi = u;
-      }
-      return 3 * lo ** 2 - 2 * lo ** 3;
-    };
-    const paper = Array.from({ length: 201 }, (_, i) => {
-      const t = i / 200;
-      const light = ease((t - 0.19) / 0.62, 0.84);
-      const rgb = [251, 249, 245].map((v, j) => Math.round(v * (1 - light) + [21, 31, 41][j] * light));
-      return { offset: t, backgroundColor: "rgb(" + rgb.join(",") + ")" };
-    });
-    track(document.body, paper);
-    track(scene, paper);
-    // Darken secondary text and red ink as dusk falls. Only the contrast
-    // crossover needs pure black or white, for less than a tenth of a second.
-    const ink = [
-      // Time, text, secondary text, accents.
-      [0, "#212626", "#616764", "#b33e1a"],
-      [0.22, "#212626", "#474e4c", "#902f13"],
-      [0.34, "#181d1e", "#313535", "#702407"],
-      [0.445, "#0c1010", "#202121", "#481603"],
-      [0.475, "#000", "#101010", "#260902"],
-      [0.495, "#000", "#000", "#000"],
-      [0.5105, "#fff", "#fff", "#fff"],
-      [0.52, "#fff", "#f3f2ef", "#fff1e4"],
-      [0.535, "#fff8eb", "#d7dfe5", "#ffdc9d"],
-      [0.59, "#fff8eb", "#acb9c4", "#ffdc9d"],
-    ];
-    // Blend only through twilight. Stepping across black to white keeps text legible.
-    const colors = (column) => ink.map((row) => ({
-      offset: row[0],
-      color: row[column],
-      easing: row[0] < 0.4 || row[0] === 0.495 ? "step-end" : "linear",
-    }));
-    track(document.body, colors(1));
-    const secondary = colors(2);
-    const accents = colors(3);
-    document
-      .querySelectorAll("time, .org, .navlink, footer, .plus")
-      .forEach((node) => track(node, secondary));
-    document
-      .querySelectorAll(".actions a:first-child, article a, .number, .label")
-      .forEach((node) => track(node, accents));
-    track(document.querySelector(".mark circle"), [
-      { fill: "#e45126", offset: 0.46 },
-      { fill: "#ffdc9d", offset: 0.68 },
-    ]);
     track(passage, [
       { color: "#293639", offset: 0.51 },
       { color: "#849aaa", offset: 0.64 },
     ]);
-    scene.querySelectorAll(".starlight,.stars,.lamps").forEach((el) => track(el, light));
     track(scene.querySelector(".lake-shift"), reflection);
     scene.querySelectorAll(".reflection").forEach((el) => track(el, reflection));
+    scene.querySelectorAll(".stars circle").forEach((star,i) => track(star,[
+      {opacity:1,offset:0.44+i*0.012,easing:"ease-in-out"},
+      {opacity:0.12,offset:0.66+i*0.012},
+    ]));
     track(scene.querySelector(".afterglow"), [
       { opacity: 0, offset: 0.08 },
       { opacity: 0.92, offset: 0.44 },
@@ -247,8 +234,8 @@
       { transform: "translateY(32%)", offset: 0.56 },
     ]);
     track(scene.querySelector(".lunar"), [
-      { transform: "translateY(32%)", offset: 0.24, easing: "ease-in-out" },
-      { transform: "translateY(0)", offset: 0.86 },
+      { transform: "translateY(32%)", offset: 0.38, easing: "ease-in-out" },
+      { transform: "translateY(0)", offset: 0.92 },
     ]);
     track(flock, [
       { opacity: 1, offset: 0.12, easing: "ease-in-out" },
@@ -273,12 +260,12 @@
   }
 
   function settle() {
-    displayLight(isNight);
+    showStill(isNight);
     clearScene();
   }
 
   function stopMotion() {
-    showStill(isNight, nextPrint);
+    showStill(isNight);
     clearScene();
   }
 
@@ -301,7 +288,7 @@
       if (first.playState === "paused") tracks.forEach((a) => a.play());
     } catch {
       if (tracks[0] === first) {
-        displayLight(isNight);
+        showStill(isNight, isNight === dark ? image : undefined);
         clearScene();
       }
     } finally {
@@ -311,7 +298,7 @@
   }
 
   function transition(dark) {
-    if (reduced.matches || paused || document.hidden) return stopMotion();
+    if (reduced.matches || paused || document.hidden || root.hasAttribute("data-print-error")) return stopMotion();
     if (!tracks.length) {
       if (dark === root.classList.contains("dark")) return sync();
       nextPrint ||= loadPrint(dark);
