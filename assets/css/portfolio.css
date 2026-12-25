@@ -1,3 +1,4 @@
+/* Woodblock print. Sound titles, Shore text, and one warm accent that follows the light. */
 @font-face {
   font-family: Sound;
   src: url("../webfonts/sound.woff2") format("woff2");
@@ -19,7 +20,6 @@
   src: local(Arial);
   size-adjust: 97.5%;
 }
-/* The sky and type share one reversible timeline. */
 @property --ink { syntax: "<color>"; inherits: true; initial-value: #212626; }
 @property --copy { syntax: "<color>"; inherits: true; initial-value: #3f4746; }
 @property --quiet { syntax: "<color>"; inherits: true; initial-value: #616764; }
@@ -101,6 +101,7 @@ body {
 }
 @media screen {
   .dark body {
+    --night-opacity: 1;
     --paper: #151f29;
     --light: #ffdc9d;
     --ink: #fff8eb;
@@ -140,7 +141,6 @@ figure {
   flex-direction: column;
   min-height: 100svh;
 }
-/* Spare height goes below the content, so the landscape never moves. */
 footer { margin-top: auto; }
 svg {
   display: block;
@@ -222,7 +222,7 @@ header,
   stroke: none;
   fill: currentColor;
 }
-.mark circle {
+.mark > circle {
   fill: var(--light);
 }
 .location {
@@ -298,8 +298,9 @@ h1 > span:first-child,
   will-change: transform;
   transform: skewX(var(--slant));
 }
-/* Clip on the inner span so the surname can tilt without losing its ink. */
 @media (forced-colors: none) {
+  ::selection { color: #fbf9f5; background: #23394f; }
+  .dark ::selection { color: #151f29; background: #ffdc9d; }
   .turning h1 > span:first-child,
   .turning .surname span {
     background: radial-gradient(circle var(--radius) at var(--source), var(--ink) var(--shadow), var(--copy) var(--shadow));
@@ -344,7 +345,7 @@ h1 > span:first-child,
 .actions a:hover svg { transform: none; }
 .actions a:first-child:hover span { border-color: transparent; }
 .modes a[aria-current="true"]:hover { color: var(--ink); }
-/* Reserve room for either biography to keep the scene still during navigation. */
+/* Reserve room for either biography so the scene stays still. */
 .biography {
   display: grid;
   align-items: center;
@@ -371,6 +372,7 @@ figure {
 .print,
 .plate,
 .skyline,
+.stars,
 .fallback,
 .night-field,
 .surface {
@@ -388,7 +390,6 @@ figure {
 .print {
   mask-image: radial-gradient(circle farthest-corner at 68.14% 23.84%, transparent 7.85%, black 8.3%);
 }
-/* Only fetch the other print when a visitor switches the light. */
 html:not(.dark, .turning) .night-field,
 html.dark:not(.turning) .daylight {
   display: none;
@@ -463,10 +464,10 @@ html[data-print-error] .fallback {
   display: block;
 }
 html[data-print-error] .print,
+html[data-print-error] .stars,
 html[data-print-error] .surface {
   display: none;
 }
-/* Static endpoints also work while the motion script loads. */
 .dark .solar,
 html:not(.dark) .lunar {
   transform: translateY(32%);
@@ -495,6 +496,12 @@ html:not(.dark) .lunar {
 .dark .passage {
   color: #849aaa;
 }
+/* The eight stars are in the print. Vary the ink over them. */
+.stars circle {
+  fill: #151f29;
+  stroke: none;
+  opacity: 0;
+}
 /* Start mid-crossing at the original print positions. Both paths wrap offscreen. */
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html:not(.save-data) .passage {
@@ -513,8 +520,26 @@ html:not(.dark) .lunar {
     57% { transform: translate(220%, -122%); }
     to { transform: translate(535%, -110%); }
   }
-  html.dark:not(.turning) .flock {
+  html:not(.save-data) .flock path {
+    animation: beat var(--beat) ease-in-out infinite;
+  }
+  .flock path + path { --angle: 32deg; }
+  /* A single stroke takes 5.5% of each bird's cycle. */
+  @keyframes beat {
+    2.75% { transform: rotate(var(--angle, -31deg)); }
+    5.5% { transform: none; }
+  }
+  html.dark:not(.turning) .flock,
+  html.dark:not(.turning) .flock path {
     animation-play-state: paused;
+  }
+  html:not(.save-data) .stars circle {
+    animation: twinkle var(--twinkle) ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    from, to { opacity: .12; }
+    36% { opacity: .3; }
+    61% { opacity: 0; }
   }
 }
 figure button {
@@ -712,6 +737,10 @@ summary::-webkit-details-marker {
   width: 36px;
   height: 32px;
   stroke-width: 1.65;
+  transition: color .18s ease-out;
+}
+article:has(a:is(:focus-visible, :hover, :active)) .pic {
+  color: var(--signal);
 }
 .org {
   display: inline-block;
@@ -851,6 +880,7 @@ footer > a:hover {
 }
 .takes svg {
   width: min(112px, 39%);
+  color: var(--ink);
   height: 36px;
   stroke-width: 4;
   margin-left: auto;
