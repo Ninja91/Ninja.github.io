@@ -197,7 +197,12 @@
       [0.545, "#fff8eb", "#d7dfe5", "#ffdc9d"],
       [0.6, "#fff8eb", "#acb9c4", "#ffdc9d"],
     ];
-    const colors = (column) => ink.map((row) => ({ offset: row[0], color: row[column], easing: "step-end" }));
+    // Blend only through twilight. Stepping across black to white keeps text legible.
+    const colors = (column) => ink.map((row) => ({
+      offset: row[0],
+      color: row[column],
+      easing: row[0] < 0.4 || row[0] === 0.51 ? "step-end" : "linear",
+    }));
     track(document.body, colors(1));
     const secondary = colors(2);
     const accents = colors(3);
@@ -219,6 +224,7 @@
     track(document.body, blush, "::after");
     track(scene, blush, "::after");
     scene.querySelectorAll(".starlight,.stars,.lamps").forEach((el) => track(el, light));
+    track(scene.querySelector(".daylight"), reflection, "::before");
     scene.querySelectorAll(".plate").forEach((el) => track(el, reflection, "::after"));
     track(scene.querySelector(".afterglow"), [
       { opacity: 0, offset: 0.08 },
