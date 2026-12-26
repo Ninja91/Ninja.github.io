@@ -20,8 +20,8 @@
 
   function sync() {
     ripple?.cancel();
-    sky.setAttribute("aria-label", isNight ? "Switch to Day" : "Switch to Night");
-    sky.setAttribute("aria-description", isNight ? "Show my work and projects." : "Read my questions about personal AI.");
+    sky.setAttribute("aria-label", isNight ? "Show Work" : "Show Explorations");
+    sky.setAttribute("aria-description", isNight ? "My work and projects in daylight." : "Ideas about personal AI at night.");
   }
 
   // Remove the paper once per print. The same sky then shows through the mountain and the page.

@@ -73,6 +73,7 @@ test("day, projects, night, and keyboard return", async (t) => {
   await page.getByText("After hours", { exact: true }).click();
   assert.equal(await introduction(), "Could an AI on my device learn from my day while I sleep?");
   assert.equal(await page.locator(".availability").innerText(), invitation);
+  assert.ok(await page.getByRole("region", { name: "Ideas I’m exploring", exact: true }).isVisible());
   assert.ok(await visible("#piano[open] .more"));
   assert.ok(
     await page
@@ -80,12 +81,12 @@ test("day, projects, night, and keyboard return", async (t) => {
       .first()
       .evaluate((el) => el === document.activeElement),
   );
-  await page.getByText("Back to day", { exact: true }).click();
+  await page.getByText("Back to work", { exact: true }).click();
   assert.ok(await visible("#work"));
   assert.ok(await visible('.tabs a[href="#work"]:focus'));
   await page.goBack();
   await page.locator("#piano[open] .more").waitFor({ state: "visible" });
-  assert.ok(await visible('#ideas .tease:focus'), "Back restores Back to day inside the open piano view");
+  assert.ok(await visible('#ideas .tease:focus'), "Back restores focus to the return link inside the open piano view");
   await page.goForward();
   await page.locator("#work").waitFor({ state: "visible" });
   assert.ok(await visible('.tabs a[href="#work"]:focus'), "Forward restores the Selected work tab");
@@ -99,11 +100,11 @@ test("day, projects, night, and keyboard return", async (t) => {
   await page.goBack();
   await page.locator("#projects").waitFor({ state: "visible" });
   assert.ok(await visible('a[href="#piano"]:focus'), "Back restores the question link");
-  await page.getByRole("link", { name: /^Night,/ }).press("Enter");
-  await page.getByRole("link", { name: /^Day,/ }).press("Enter");
+  await page.getByRole("link", { name: "Explorations", exact: true }).press("Enter");
+  await page.getByRole("link", { name: "Work", exact: true }).press("Enter");
   assert.ok(await visible("#work"), "Work always opens Selected work");
   await page.getByRole("link", { name: "Projects", exact: true }).click();
-  await page.getByRole("link", { name: /^Night,/ }).press("Enter");
+  await page.getByRole("link", { name: "Explorations", exact: true }).press("Enter");
   assert.ok(await visible("#questions"));
   await page.goBack();
   await page.locator("#projects").waitFor({ state: "visible" });
@@ -141,8 +142,10 @@ test("day, projects, night, and keyboard return", async (t) => {
   assert.ok(await visible(".modes a:focus"), "Forward keeps focus in the header");
   for (const width of [320, 369, 370, 390, 640, 641, 850, 1024]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const mode of ["Night", "Day"]) {
-      await page.getByRole("link", { name: new RegExp("^" + mode + ",") }).click();
+    for (const mode of ["Explorations", "Work"]) {
+      const link = page.getByRole("link", { name: mode, exact: true });
+      assert.equal((await link.innerText()).trim(), mode, "Visible and accessible names match at " + width);
+      await link.click();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), mode + width);
     }
   }
@@ -250,7 +253,7 @@ test("day, projects, night, and keyboard return", async (t) => {
     await tablet.locator('.modes a[href="#night"]').click();
     const scene = await tablet.locator("figure").boundingBox();
     const row = await tablet.locator("#piano summary").boundingBox();
-    assert.ok(scene.y + scene.height * 0.14 >= 0, "Sky clipped after selecting Questions at " + width);
+    assert.ok(scene.y + scene.height * 0.14 >= 0, "Sky clipped after selecting Explorations at " + width);
     assert.ok(row.y + row.height <= height + 1, "First question is in view at " + width);
   }
   const saver = await portfolioPage(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
@@ -262,7 +265,7 @@ test("day, projects, night, and keyboard return", async (t) => {
   await saver.goto(home);
   await saver.waitForSelector(".sky-switch");
   assert.equal(await saver.evaluate(() => document.getAnimations().length), 0);
-  await saver.getByRole("button", { name: "Switch to Night" }).click();
+  await saver.getByRole("button", { name: "Show Explorations" }).click();
   await saver.waitForSelector("html.night.dark:not(.turning, [data-print-error])");
   assert.deepEqual(saverPrints, ["rainier-day.webp", "rainier-night.webp"]);
   const legacy = await portfolioPage(browser);
@@ -413,7 +416,7 @@ test("piano takes play only on request and stop on close or navigation", async (
     return { struck, settled: getComputedStyle(el).stroke };
   });
   assert.notEqual(note.struck, note.settled, "A played note briefly picks up the warm accent");
-  await page.getByRole("link", { name: /^Day,/ }).click();
+  await page.getByRole("link", { name: "Work", exact: true }).click();
   assert.equal(await pressed.count(), 0);
 });
 
@@ -557,12 +560,12 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
   assert.ok(await sky.evaluate((button) => {
     const label = getComputedStyle(button, "::after");
     return button.matches(":focus-visible") && getComputedStyle(button).outlineStyle !== "none" &&
-      label.content.includes("Switch to Night") && parseFloat(label.top) >= button.offsetHeight;
+      label.content.includes("Show Explorations") && parseFloat(label.top) >= button.offsetHeight;
   }));
   await sky.blur();
   for (const mode of ["day", "night"]) {
     if (mode === "night") {
-      await page.getByRole("button", { name: "Switch to Night" }).click();
+      await page.getByRole("button", { name: "Show Explorations" }).click();
       assert.ok(await page.locator("#ideas").isVisible(), "Questions are usable before sunset finishes");
       assert.equal(await page.locator("#ideas").evaluate((el) => getComputedStyle(el).opacity), "1");
       const initialOpacity = await page.locator("#piano").evaluate((row) => {
@@ -643,16 +646,16 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     // Chrome can round a repainted pixel one level differently after compositing the ripple.
     assert(residual <= 1, mode + " water did not settle, max channel difference " + residual);
   }
-  await page.getByRole("button", { name: "Switch to Day" }).click();
+  await page.getByRole("button", { name: "Show Work" }).click();
   await page.waitForFunction(() => {
     const animation = document.querySelector(".solar").getAnimations()[0];
     return animation && animation.currentTime > 1400 && animation.currentTime < 2250;
   });
-  await page.getByRole("button", { name: "Switch to Night" }).click();
+  await page.getByRole("button", { name: "Show Explorations" }).click();
   await page.locator("html.night.dark:not(.turning)").waitFor({ state: "attached" });
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(await scene.evaluate(el => el.getAnimations({ subtree: true }).length), 0, "Night sky stays still");
-  await page.getByRole("button", { name: "Switch to Day" }).click();
+  await page.getByRole("button", { name: "Show Work" }).click();
   assert.equal(await page.locator("html.turning, html.night").count(), 0);
   assert.ok(
     await scene.evaluate((el) => el.getAnimations({ subtree: true }).length === 0),
@@ -699,7 +702,7 @@ test("mobile loads one print and navigation works while the second is pending", 
   await request;
   assert.ok(await page.locator("#work").isVisible());
   await questions.click();
-  assert.equal(await page.locator('[role="status"]').textContent(), "Questions I’m exploring");
+  assert.equal(await page.locator('[role="status"]').textContent(), "Ideas I’m exploring");
   const fadeOnHold = () =>
     document.body
       .getAnimations({ subtree: true })
