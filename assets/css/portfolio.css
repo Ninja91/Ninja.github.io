@@ -251,10 +251,6 @@ header,
 .modes a:hover svg {
   color: var(--light);
 }
-.destination::before {
-  content: "·";
-  margin-right: 8px;
-}
 .modes a:hover {
   color: var(--signal);
 }
@@ -939,12 +935,6 @@ footer > a:hover {
   .org {
     display: block;
     margin: 1px 0 3px;
-  }
-}
-@media (max-width: 600px) {
-  .modes a > span:first-of-type,
-  .destination::before {
-    display: none;
   }
 }
 @media (max-width: 700px) {
