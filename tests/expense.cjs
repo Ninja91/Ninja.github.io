@@ -132,3 +132,69 @@ test("calendar boundaries, refunds, subunits, missing classifications, changed I
   assert.equal(mergeCoverage([{...coverage,to:"2026-02-25"}, {...coverage,from:"2026-02-27"}]).length, 2);
   assert.throws(() => previewImport('Date,Amount,Description\n2026-03-01,-1,"broken', defaults, empty, "bad"));
 });
+
+const secret = "sample-only vault phrase";
+async function unlock(p, pass = secret) {
+  await click(p, "Unlock");
+  await p.getByLabel("Passphrase", {exact:true}).fill(pass);
+  await click(p, "Open ledger");
+}
+async function saved(p) {
+  const file = csv("Date,Description,Amount\n2026-04-05,QuartzFiction,-123.45");
+  await upload(p, file);
+  await click(p, "Confirm import");
+  await click(p, "Save on device");
+  await p.getByLabel("Passphrase", {exact:true}).fill(secret);
+  await click(p, "Encrypt and save");
+  await button(p, "Lock").waitFor();
+}
+const stored = p => p.evaluate(() => new Promise((resolve,reject) => {
+  const req = indexedDB.open("expense-journal");
+  req.onerror = reject;
+  req.onsuccess = () => {
+    const db = req.result;
+    const read = db.transaction("vault").objectStore("vault").getAll();
+    read.onsuccess = () => { db.close(); resolve(JSON.stringify([read.result,localStorage,sessionStorage])); };
+  };
+}));
+test("locked reload, wrong passphrase, failed writes and stale deletes preserve privacy", async t => {
+  const { page:p, context } = await open(t);
+  await p.evaluate(() => localStorage.setItem("unrelated","retain"));
+  await saved(p);
+  const snapshot = await stored(p);
+  assert.doesNotMatch(snapshot, /QuartzFiction|sample-only/);
+  await click(p,"Lock");
+  await p.reload();
+  assert.doesNotMatch(await body(p), /123\.45/);
+  await unlock(p, "wrong secret");
+  await p.getByRole("alert").waitFor();
+  assert.equal(await stored(p),snapshot);
+  await click(p,"Cancel");
+  await unlock(p);
+  await button(p,"Lock").waitFor();
+  assert.match(await body(p), /123\.45/);
+  await p.evaluate(() => {
+    IDBObjectStore.prototype.put = () => { throw new DOMException("full","QuotaExceededError"); };
+  });
+  await upload(p,csv("Date,Description,Amount\n2026-04-06,Branch,-2"),"Import CSV");
+  await click(p,"Confirm import");
+  await p.getByRole("alert").waitFor();
+  assert.equal(await stored(p),snapshot);
+  await click(p,"Cancel");
+  assert.match(await body(p), /123\.45/);
+  const other = await context.newPage();
+  await other.addInitScript(() => { window.BroadcastChannel = undefined; });
+  await other.goto(url);
+  await unlock(other);
+  await button(other,"Lock").waitFor();
+  await upload(other,csv("Date,Description,Amount\n2026-04-06,Stale,-3"),"Import CSV");
+  await click(p,"Erase");
+  await click(p,"Erase permanently");
+  await button(p,"Use my data").waitFor();
+  await click(other,"Confirm import");
+  await other.getByRole("alert").waitFor();
+  await other.reload();
+  await button(other,"Use my data").waitFor();
+  assert.equal(await p.evaluate(() => localStorage.getItem("unrelated")), "retain");
+  assert.doesNotMatch(await body(other),/123\.45|Unlock/);
+});
