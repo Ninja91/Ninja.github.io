@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Card, CardTitle } from './ui/Card';
 import { Badge } from './ui/Badge';
-import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { TrendingUp, AlertCircle, Calendar, CreditCard, PieChart, CheckCircle2 } from 'lucide-react';
 
 const COLORS = ['#007aff', '#34c759', '#ff9500', '#ff3b30', '#af52de', '#ff2d55'];
@@ -42,27 +41,17 @@ interface DashboardProps {
 }
 
 export function Dashboard({ insights }: DashboardProps) {
-    if (!insights) {
-        return (
-            <div className="flex flex-col items-center justify-center p-20 text-slate-400 text-center animate-pulse">
-                <PieChart size={64} strokeWidth={1} className="mb-6 opacity-20" />
-                <h3 className="text-lg font-bold text-slate-900">Intelligence Waiting</h3>
-                <p className="text-sm max-w-[200px]">Upload a statement to begin your analysis.</p>
-            </div>
-        );
-    }
-
     const trendData = useMemo<TrendEntry[]>(
         () =>
-            (insights.trends?.monthly || []).map((item) => ({
+            (insights?.trends?.monthly || []).map((item) => ({
                 month: item.month,
                 amount: Number(item.amount)
             })),
-        [insights.trends?.monthly]
+        [insights?.trends?.monthly]
     );
 
     const { categoryData, maxCategoryValue } = useMemo(() => {
-        const entries: CategoryEntry[] = Object.entries(insights.category_summary || {}).map(([name, value]) => ({
+        const entries: CategoryEntry[] = Object.entries(insights?.category_summary || {}).map(([name, value]) => ({
             name,
             value: Number(value)
         }));
@@ -72,7 +61,19 @@ export function Dashboard({ insights }: DashboardProps) {
             categoryData: entries,
             maxCategoryValue: maxValue || 1
         };
-    }, [insights.category_summary]);
+    }, [insights?.category_summary]);
+
+    const maxTrend = Math.max(1, ...trendData.map((item) => item.amount));
+
+    if (!insights) {
+        return (
+            <div className="flex flex-col items-center justify-center p-20 text-slate-400 text-center animate-pulse">
+                <PieChart size={64} strokeWidth={1} className="mb-6 opacity-20" />
+                <h3 className="text-lg font-bold text-slate-900">Intelligence Waiting</h3>
+                <p className="text-sm max-w-[200px]">Upload a statement to begin your analysis.</p>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-10 pb-20">
@@ -86,22 +87,13 @@ export function Dashboard({ insights }: DashboardProps) {
                         <Badge variant="secondary" className="bg-blue-50 text-blue-600 border-0 font-bold uppercase text-[10px]">Monthly Trend</Badge>
                     </div>
                     <CardTitle className="text-[17px] mb-6">Spending Momentum</CardTitle>
-                    <div className="flex-1 min-h-0">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={trendData}>
-                                <XAxis dataKey="month" hide />
-                                <Tooltip
-                                    cursor={{ fill: 'rgba(0,0,0,0.02)' }}
-                                    contentStyle={{
-                                        borderRadius: '16px',
-                                        border: '0.5px solid rgba(0,0,0,0.1)',
-                                        boxShadow: '0 10px 15px -3px rgba(0,0,0,0.05)',
-                                        padding: '8px 12px'
-                                    }}
-                                />
-                                <Bar dataKey="amount" fill="#007aff" radius={[6, 6, 0, 0]} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                    <div className="flex-1 min-h-0 flex items-end justify-center gap-5 px-3" role="img"
+                        aria-label={trendData.map((item) => `${item.month}: $${item.amount}`).join(', ')}>
+                        {trendData.map((item) => (
+                            <div key={item.month} className="flex-1 max-w-14 bg-[#007aff] rounded-t-md"
+                                title={`${item.month}: $${item.amount}`}
+                                style={{ height: `${Math.max(2, (item.amount / maxTrend) * 100)}%` }} />
+                        ))}
                     </div>
                 </Card>
 
