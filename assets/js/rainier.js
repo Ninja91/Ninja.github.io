@@ -32,7 +32,7 @@
     const canvas = plate.nextElementSibling || document.createElement("canvas");
     if (canvas.dataset.source === image.currentSrc) return;
     const paper = night ? [21, 31, 41] : [251, 249, 245];
-    canvas.width = Math.min(1152, Math.ceil(image.naturalWidth * devicePixelRatio));
+    canvas.width = image.naturalWidth;
     canvas.height = Math.round(canvas.width * 734 / 1152);
     const ctx = canvas.getContext("2d");
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
