@@ -2,11 +2,11 @@ export const kinds = ['Purchase', 'Refund', 'Pending', 'Transfer', 'Card payment
 export type Kind = typeof kinds[number]
 export type Row = {
   id: string, account: string, date: string, merchant: string, category: string,
-  currency: string, amount: number, kind: Kind, bankId?: string, source?: string
+  currency: string, amount: number, kind: Kind, bankId?: string, source?: string, file?: string
 }
 export type Period = { from: string, to: string }
 export type Coverage = Period & { account: string, currency: string }
-export type Ledger = { rows: Row[], coverage: Coverage[], files: string[] }
+export type Ledger = { rows: Row[], coverage: Coverage[], files: { id: string, coverage: Coverage[] }[] }
 export type Query = Period & {
   op: 'total' | 'transactions' | 'compare' | 'recurring'
   prior?: Period, merchant?: string, category?: string, account?: string, currency?: string
@@ -116,7 +116,8 @@ export function evaluate(data: Ledger, q: Query, excluded: string[]) {
         const items = rows.filter(r => !skip.has(r.id) && r.kind === kind)
         return { kind, items, total: sum(items) }
       }).filter(g => g.items.length)
-      return { from, to, complete, counted, groups, total: !complete && !rows.length ? null : sum(counted) }
+      const known = complete || rows.some(r => r.kind === 'Purchase' || r.kind === 'Refund')
+      return { from, to, complete, counted, groups, total: known ? sum(counted) : null }
     }
     const now = period(q)
     const prior = q.op === 'compare' && q.prior ? period(q.prior) : null

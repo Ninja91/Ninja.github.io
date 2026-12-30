@@ -43,6 +43,11 @@ export function parseIntent(raw: unknown, current: Query, data: Ledger): Query {
     if (value === null) { delete result[field]; continue }
     if (typeof value !== 'string' || !value.trim() || value.length > 100) throw Error(invalid)
     const term = value.trim().toLowerCase()
+    if (field === 'merchant') {
+      if (!data.rows.some(r => r.merchant.toLowerCase().includes(term))) throw Error(invalid)
+      result.merchant = value.trim()
+      continue
+    }
     const match = data.rows.find(r => r[field].toLowerCase() === term)
     if (!match) throw Error(invalid)
     result[field] = match[field]
@@ -58,7 +63,7 @@ export function prepare(settings: Settings, question: string, current: Query, da
   const task = [
     'Translate one spending question into one JSON object. No prose, calculations, numbers, markdown or tool calls.',
     'Required op: total, transactions, compare, recurring. Required scope: current (inherit filters and dates for follow-ups) or all (start fresh).',
-    'Optional fields: category, account, currency, merchant (exact name as given, null clears a filter). Never invent a filter.',
+    'Optional fields: category, account, currency (exact), merchant (contains). A null value clears a filter. Never invent a filter.',
     'Optional inclusive ISO dates from and to together. For compare, also require prior: {from,to} for a non-overlapping period.',
     'Use {"op":"clarify"} if unsupported or ambiguous. Return JSON only.',
     'Example: {"op":"transactions","scope":"current"}.',
@@ -94,7 +99,9 @@ export async function request(plan: ReturnType<typeof prepare>, settings: Settin
   try {
     const choice = JSON.parse(text + decoder.decode()).choices[0]
     if (choice.finish_reason && choice.finish_reason !== 'stop') throw Error(invalid)
-    if (choice.message.tool_calls || typeof choice.message.content !== 'string') throw Error(invalid)
-    return JSON.parse(choice.message.content) as unknown
+    const {tool_calls: calls, content, function_call} = choice.message
+    if (function_call || (calls != null && (!Array.isArray(calls) || calls.length)) || typeof content !== 'string') throw Error(invalid)
+    const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(content.trim())
+    return JSON.parse(fenced ? fenced[1] : content) as unknown
   } catch { throw Error(invalid) }
 }

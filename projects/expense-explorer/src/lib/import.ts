@@ -4,7 +4,7 @@ export const columns = ['date','description','amount','debit','credit','category
 type Column = typeof columns[number]
 export const defaults = {
   account: 'Checking', source: 'Bank', currency: 'USD', order: 'YMD', decimal: '.', separator: ',',
-  sign: 'negative', from: '', to: '', map: {} as Partial<Record<Column,number>>
+  sign: 'negative', from: '', to: '', correct: false, map: {} as Partial<Record<Column,number>>
 }
 export type Mapping = typeof defaults
 export const sampleCSV = ['Date,Description,Amount,Category,ID,Currency',
@@ -65,13 +65,15 @@ function minorUnits(s: string, decimal: string, currency: string) {
     || !/^\d*$/.test(fraction) || fraction.length > digits || s.endsWith(decimal)) throw Error('Check decimal format and currency precision')
   const amount = Number(whole.replace(/[.,]/g,'') + fraction.padEnd(digits,'0'))
   // At most 10,000 rows keeps sums and differences within safe integer precision.
-  if (!amount || amount > 100_000_000_000) throw Error('Zero or oversized amount')
+  if (amount > 100_000_000_000) throw Error('Oversized amount')
   return s.startsWith('-') ? -amount : amount
 }
 
 function classify(status: string, type: string, amount: number): Kind {
   if (/^pending$/i.test(status) || /^pending$/i.test(type)) return 'Pending'
   if (status && !/^(posted|settled|completed)$/i.test(status)) return 'Unresolved'
+  if (/^sale$/i.test(type) && amount > 0) return 'Purchase'
+  if (/^return$/i.test(type) && amount < 0) return 'Refund'
   if (!type || /^(debit|credit)$/i.test(type)) return amount > 0 ? 'Purchase' : 'Unresolved'
   const kind = kinds.find(k => k.toLowerCase() === type.toLowerCase())
   if (!kind || (kind === 'Purchase' && amount < 0) || (kind === 'Refund' && amount > 0)) return 'Unresolved'
@@ -91,12 +93,16 @@ export function previewImport(text: string, m: Mapping, data: Ledger, hash: stri
   const indexes = Object.values(map).filter(n => n >= 0)
   if (new Set(indexes).size !== indexes.length || (map.amount >= 0 && (map.debit >= 0 || map.credit >= 0))) throw Error('Use each column once. Choose signed amount or debit/credit.')
   const file = JSON.stringify([account,hash])
-  const replay = data.files.includes(file)
+  const previous = data.files.find(f => f.id === file)
+  const correcting = !!previous && m.correct
+  const replay = !!previous && !correcting
+  const replaced = new Map(data.rows.filter(r => r.file === file).map(r => [r.id,r]))
   const rejected: string[] = []
   const rows: Row[] = []
   const conflicts: { row: Row, candidates: Row[] }[] = []
-  const old = data.rows.filter(r => r.account === account)
+  const old = data.rows.filter(r => r.account === account && r.file !== file)
   let duplicates = 0
+  let zeroRows = 0
   if (!replay) lines.forEach((cells, i) => {
     try {
       if (cells.length !== headers.length || cells.some(s => s.length > 300)) throw Error('Wrong column count or field over 300 characters')
@@ -111,12 +117,15 @@ export function previewImport(text: string, m: Mapping, data: Ledger, hash: stri
       else {
         const [debit,credit] = [get('debit'),get('credit')].map(s =>
           !s || /^0+([.,]0+)?$/.test(s) ? 0 : minorUnits(s,m.decimal,currency))
-        if (!!debit === !!credit || debit < 0 || credit < 0) throw Error('Use one positive debit or credit')
+        if ((!get('debit') && !get('credit')) || (debit && credit) || debit < 0 || credit < 0) throw Error('Use one positive debit or credit')
         amount = debit - credit
       }
+      if (!amount) { zeroRows++; return }
       const bankId = get('id')
-      const row: Row = { id: hash + ':' + (i+2) + ':' + account, merchant, date, amount, currency, account,
+      const row: Row = { id: hash + ':' + (i+2) + ':' + account, merchant, date, amount, currency, account, file,
         category: get('category') || 'Uncategorized', source, bankId, kind: classify(get('status'),get('type'),amount) }
+      const prior = replaced.get(row.id)
+      if (prior && prior.merchant === merchant && prior.amount === amount && prior.currency === currency) row.kind = prior.kind
       const candidates: Row[] = []
       for (const other of [...old,...rows]) {
         const sameId = bankId && other.source === source && other.bankId === bankId
@@ -126,18 +135,19 @@ export function previewImport(text: string, m: Mapping, data: Ledger, hash: stri
         const differentIds = bankId && other.bankId && other.source === source && bankId !== other.bankId
         const pending = (other.kind === 'Pending') !== (row.kind === 'Pending')
         if (sameId || (pending && sameDetail && Math.abs(Date.parse(date) - Date.parse(other.date)) <= 14 * 86400000)
-          || (exact && !differentIds && old.includes(other))) candidates.push(other)
+          || (exact && !differentIds && other.file !== file)) candidates.push(other)
       }
       rows.push(row)
       if (candidates.length) conflicts.push({row, candidates})
     } catch (e) { rejected.push('Row ' + (i+2) + ' · ' + (e as Error).message) }
   })
   const coverage = m.from && !rejected.length ? [{account, currency, from:m.from, to:m.to}] : []
-  return { file, replay, rows, rejected, duplicates, conflicts, coverage }
+  return { file, replay, rows, rejected, duplicates, conflicts, coverage, correcting, previous, zeroRows, replaced:replaced.size }
 }
 
 export function accept(data: Ledger, preview: Preview, choices: Choices): Ledger {
   if (preview.replay) return data
+  if (preview.correcting && (preview.rejected.length || !preview.rows.length)) throw Error('Resolve rejected rows before replacing this import.')
   const remove = new Set<string>()
   for (const {row,candidates} of preview.conflicts) {
     const action = choices[row.id]?.action
@@ -149,7 +159,10 @@ export function accept(data: Ledger, preview: Preview, choices: Choices): Ledger
     }
   }
   const added = preview.rows.map(r => ({ ...r, kind:choices[r.id]?.kind ?? r.kind }))
-  const rows = [...data.rows,...added].filter(r => !remove.has(r.id))
+  const retained = data.rows.filter(r => r.file !== preview.file)
+  const rows = [...retained,...added].filter(r => !remove.has(r.id))
   if (!rows.length || rows.length > 10000) throw Error('Keep between 1 and 10,000 transactions.')
-  return { rows, coverage:mergeCoverage([...data.coverage,...preview.coverage]), files:[...data.files,preview.file] }
+  const files = data.files.filter(f => f.id !== preview.file)
+  files.push({id:preview.file, coverage:preview.coverage})
+  return { rows, coverage:mergeCoverage(files.flatMap(f => f.coverage)), files }
 }

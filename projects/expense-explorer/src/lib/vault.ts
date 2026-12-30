@@ -5,7 +5,15 @@ export type Contents = { ledger: Ledger, routerKey?: string }
 const encoder = new TextEncoder()
 export const channelName = 'expense-journal'
 
-async function access(change?: { expected: Envelope | null, next: Envelope | null }) {
+function envelope(value: unknown): Envelope | 'damaged' | null {
+  if (value === undefined) return null
+  const r = value as Envelope
+  if (!r || typeof r.revision !== 'string' || !r.revision || !(r.iv instanceof Uint8Array) || r.iv.length !== 12
+    || !(r.salt instanceof Uint8Array) || r.salt.length !== 16 || !(r.ciphertext instanceof ArrayBuffer)) return 'damaged'
+  return r
+}
+
+async function access(change?: { expected: ReturnType<typeof envelope>, next: Envelope | null }) {
   const db = await new Promise<IDBDatabase>((resolve,reject) => {
     const req = indexedDB.open(channelName,1)
     req.onupgradeneeded = () => req.result.createObjectStore('vault')
@@ -13,19 +21,21 @@ async function access(change?: { expected: Envelope | null, next: Envelope | nul
     req.onerror = () => reject(req.error)
   })
   try {
-    return await new Promise<Envelope | null>((resolve,reject) => {
+    return await new Promise<ReturnType<typeof envelope>>((resolve,reject) => {
       const tx = db.transaction('vault',change ? 'readwrite' : 'readonly')
       const store = tx.objectStore('vault')
       const read = store.get('ledger')
-      let current: Envelope | null
+      let current: ReturnType<typeof envelope>
       tx.oncomplete = () => resolve(current)
       tx.onabort = () => reject(Error('Storage failed. The prior ledger is unchanged.'))
       read.onsuccess = () => {
-        current = read.result === undefined ? null : read.result
+        current = envelope(read.result)
         if (!change) return
         // Compare and replace in the same transaction, even when notifications are unavailable.
         const old = change.expected
-        if (old ? !current || current.revision !== old.revision : read.result !== undefined) {
+        const matches = old === 'damaged' ? current === 'damaged' && change.next === null :
+          old === null ? current === null : current && current !== 'damaged' && current.revision === old.revision
+        if (!matches) {
           reject(Error('Another tab changed or erased this ledger. Reload before saving.'))
           tx.abort()
           return
@@ -39,13 +49,8 @@ async function access(change?: { expected: Envelope | null, next: Envelope | nul
   } finally { db.close() }
 }
 
-export async function readVault() {
-  const record = await access()
-  if (record && (!record.revision || !(record.iv instanceof Uint8Array) || record.iv.length !== 12
-    || !(record.salt instanceof Uint8Array) || record.salt.length !== 16 || !(record.ciphertext instanceof ArrayBuffer))) {
-    throw Error('Damaged vault')
-  }
-  return record
+export function readVault() {
+  return access()
 }
 export async function derive(passphrase: string, salt: Uint8Array<ArrayBuffer>) {
   const base = await crypto.subtle.importKey('raw',encoder.encode(passphrase),'PBKDF2',false,['deriveKey'])
@@ -57,7 +62,8 @@ export async function unseal(record: Envelope, passphrase: string) {
   const key = await derive(passphrase,record.salt)
   const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:record.iv,additionalData:encoder.encode(record.revision)},key,record.ciphertext)
   const contents: Contents = JSON.parse(new TextDecoder().decode(plain))
-  if ((await readVault())?.revision !== record.revision) throw Error('Stale ledger')
+  const latest = await readVault()
+  if (!latest || latest === 'damaged' || latest.revision !== record.revision) throw Error('Stale ledger')
   return { key, contents }
 }
 
@@ -69,6 +75,6 @@ export async function persist(old: Envelope | null, key: CryptoKey, salt: Uint8A
   await access({expected:old,next})
   return next
 }
-export async function erase(old: Envelope) {
+export async function erase(old: Envelope | 'damaged') {
   await access({expected:old,next:null})
 }

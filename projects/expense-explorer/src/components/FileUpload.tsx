@@ -10,7 +10,7 @@ export function FileUpload({data, save}: {data: Ledger, save:(next:Ledger) => Pr
   const [busy,setBusy] = useState(false)
   const [limit,setLimit] = useState(25)
   function change(update: Partial<Mapping>) {
-    setMapping({...mapping,...update})
+    setMapping({...mapping,...update,...('account' in update ? {correct:false} : {})})
     setChoices({})
     setStatus('')
   }
@@ -45,7 +45,22 @@ export function FileUpload({data, save}: {data: Ledger, save:(next:Ledger) => Pr
   const map = mappingFor(headers,mapping.map)
   const conflicts = new Map(preview?.conflicts.map(c => [c.row.id,c.candidates]))
   const ordered = preview && [...preview.conflicts.map(c => c.row),...preview.rows.filter(r => !conflicts.has(r.id))]
+  // Only offer bulk skip for unambiguous one-to-one overlaps with earlier files.
+  const matched = new Map<string,string[]>()
+  for (const {row,candidates} of preview?.conflicts ?? []) {
+    if (candidates.length !== 1) continue
+    const c = candidates[0]
+    if (row.file !== c.file && row.merchant === c.merchant && row.date === c.date &&
+        row.amount === c.amount && row.currency === c.currency && row.kind === c.kind &&
+        row.category === c.category && row.source === c.source && row.bankId === c.bankId) {
+      const ids = matched.get(c.id) ?? []
+      ids.push(row.id)
+      matched.set(c.id,ids)
+    }
+  }
+  const exact = [...matched.values()].flatMap(ids => ids.length === 1 ? ids : [])
   const ready = preview && !preview.replay && (preview.rows.length || preview.duplicates)
+    && (!preview.correcting || (!preview.rejected.length && preview.rows.length))
     && preview.conflicts.every(c => choices[c.row.id]?.action)
   async function confirm() {
     if (!preview || !ready || busy) return
@@ -85,8 +100,24 @@ export function FileUpload({data, save}: {data: Ledger, save:(next:Ledger) => Pr
       <div className="fields">{(['from','to'] as const).map(k => <label key={k}>Statement {k}
         <input type="date" value={mapping[k]} onChange={e => change({[k]:e.target.value})}/></label>)}</div>
       {problem && <p role="alert">{problem}</p>}
-      {preview && (preview.replay ? <p>Already imported for this account. No changes.</p> : <>
+      {preview && (preview.replay ? <>
+        <p>Already imported for this account. No changes.</p>
+        <button className="accent" onClick={() => {
+          const dates = preview.previous?.coverage[0]
+          change({correct:true,from:dates?.from ?? '',to:dates?.to ?? ''})
+        }}>Correct this import</button>
+      </> : <>
+        {preview.correcting && <p>Replace the {preview.replaced} rows and statement dates from this file. Check the mapping, classifications and any overlaps again. Resolve all rejected rows first.</p>}
         <h3>{preview.rows.length - preview.conflicts.length} accepted · {preview.rejected.length} rejected · {preview.duplicates} duplicates · {preview.conflicts.length} to resolve</h3>
+        {!!preview.zeroRows && <p>{preview.zeroRows} zero-value rows ignored.</p>}
+        {!!exact.length && <div className="actions">
+          <button onClick={() => {
+            const next = {...choices}
+            for (const id of exact) next[id] = {...next[id],action:'skip'}
+            setChoices(next)
+          }}>Skip exact matches</button>
+          <span>{exact.length} matching rows · Check each choice before confirming.</span>
+        </div>}
         {!!preview.rejected.length && <details><summary>Review rejected rows · coverage stays partial</summary>
           {preview.rejected.map(r => <p key={r}>{r}</p>)}</details>}
         <p>Confirm debits as posted purchases unless marked otherwise. Unresolved credits stay separate unless you choose Refund.</p>
@@ -111,7 +142,7 @@ export function FileUpload({data, save}: {data: Ledger, save:(next:Ledger) => Pr
           </div>
         })}
         {ordered && ordered.length > limit && <button onClick={() => setLimit(limit + 50)}>Show more rows</button>}
-        <button className="primary" disabled={!ready} onClick={confirm}>Confirm import</button>
+        <button className="primary" disabled={!ready} onClick={confirm}>{preview.correcting ? 'Replace import' : 'Confirm import'}</button>
       </>)}
     </fieldset>}
   </>

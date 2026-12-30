@@ -433,3 +433,131 @@ test("unavailable storage does not block the sample or temporary imports", async
   assert.match(await body(p),/\$36\.00/);
   assert.equal(await button(p,"Save on device").count(),0);
 });
+
+test("pending alone does not establish zero spending in a gap",async()=>{
+  const {sample,evaluate,initial}=await ledger();
+  const row=sample.rows[0];
+  const data={rows:[row,{...row,id:"hold",date:"2026-03-02",kind:"Pending"}],files:[],coverage:[]};
+  const result=evaluate(data,initial,[])[0];
+  assert.equal(result.now.total,null);
+  assert.equal(result.delta,null);
+  data.coverage=sample.coverage;
+  assert.equal(evaluate(data,initial,[])[0].now.total,0);
+  // The March 8 purchase removes $36.50 from the $84 increase.
+  assert.equal(evaluate(sample,initial,["8"])[0].delta,4750);
+});
+
+test("exact or partial merchant names use the same visible contains filter",async()=>{
+  const {sample,evaluate,initial}=await ledger();
+  const {parseIntent}=await import("../projects/expense-explorer/src/api/client.ts");
+  const q=parseIntent({op:"total",scope:"all",merchant:"Ferry"},initial,sample);
+  assert.equal(evaluate(sample,q,[])[0].now.total,4250);
+});
+test("empty tool lists permit plain or fenced JSON but real tool calls never execute",async()=>{
+  const {prepare,builtin,request}=await import("../projects/expense-explorer/src/api/client.ts");
+  const {sample,initial}=await ledger();
+  const config={...builtin,provider:"Local",localModel:"fixture"};
+  const plan=prepare(config,"Travel?",initial,sample), original=global.fetch;
+  const intent={op:"total",scope:"all",category:"Travel"};
+  try {
+    const raw=JSON.stringify(intent);
+    for(const content of [raw,"```json\n"+raw+"\n```"]){
+      global.fetch=async()=>Response.json({choices:[{message:{tool_calls:[],content}}]});
+      assert.deepEqual(await request(plan,config,new AbortController().signal),intent);
+    }
+    global.fetch=async()=>Response.json({choices:[{message:{tool_calls:[{name:"write"}],content:raw}}]});
+    await assert.rejects(request(plan,config,new AbortController().signal));
+  } finally {global.fetch=original;}
+});
+test("corrected replay replaces only the selected import and can update coverage",async()=>{
+  const {empty,evaluate,initial}=await ledger();
+  const {previewImport,defaults,accept}=await import("../projects/expense-explorer/src/lib/import.ts");
+  const text = "Date,Description,Amount\n03/04/2026,Desk,-5\n25/03/2026,Chair,-30";
+  const first=accept(empty,previewImport(text,{...defaults,order:"MDY"},empty,"one"),{});
+  const second=accept(first,previewImport("Date,Description,Amount\n2026-03-20,Other,-1",defaults,first,"two"),{});
+  const corrected=previewImport(text,{...defaults,order:"DMY",from:"2026-03-01",to:"2026-04-30",correct:true},second,"one");
+  const result=accept(second,corrected,{});
+  assert.equal(result.rows.length,3);
+  const answer=evaluate(result,{...initial,category:undefined},[])[0];
+  assert.equal(answer.now.total,3100);
+  assert.ok(answer.now.complete);
+});
+test("two temporary ledgers never overwrite each other when one tab saves or locks",async t=>{
+  const {page:p,context}=await open(t);
+  const b=await context.newPage();
+  await b.goto(url);
+  await upload(b,csv(purchases));
+  await click(b,"Confirm import");
+  await saved(p);
+  await b.getByText(/Another tab saved/).waitFor();
+  await click(p,"Lock");
+  await button(p,"Unlock").waitFor();
+  assert.match(await body(b),/\$36.00/);
+  assert.ok(await button(b,"Import CSV").isVisible());
+  assert.equal(await button(b,"Unlock").count(),0);
+  await click(b,"Discard temporary data");
+  await click(b,"Cancel");
+  assert.match(await body(b),/\$36.00/);
+});
+test("repair mistakes from a receipt and reopen one file for correction",async t=>{
+  const {page:p}=await open(t);
+  const file=csv("Date,Description,Amount\n2026-03-04,Test,-10\n2026-03-07,Returned,3");
+  await upload(p,file);
+  await click(p,"Confirm import");
+  await click(p,"View transactions");
+  await click(p,"Review Returned");
+  await p.getByRole("combobox",{name:"Classification"}).selectOption("Refund");
+  await click(p,"Update classification");
+  assert.match(await body(p),/\$7\.00/);
+  await upload(p,file,"Import CSV");
+  await click(p,"Correct this import");
+  await p.getByLabel("Statement from").fill("2026-03-01");
+  await p.getByLabel("Statement to").fill("2026-03-31");
+  await click(p,"Replace import");
+  assert.doesNotMatch(await body(p),/Partial data/);
+  assert.match(await body(p),/\$7\.00/);
+});
+
+test("bank labels and a zero-value waiver retain complete statement coverage", async () => {
+  const {empty,initial,evaluate}=await ledger();
+  const {previewImport,defaults,accept}=await import("../projects/expense-explorer/src/lib/import.ts");
+  const csv="Date,Description,Amount,Type\n2026-03-01,Coffee,-5,Sale\n2026-03-02,Coffee,2,Return\n2026-03-03,Waived,0.00,Fee";
+  const preview=previewImport(csv,{...defaults,from:initial.from,to:initial.to},empty,"waiver");
+  const data=accept(empty,preview,{});
+  const {now}=evaluate(data,{...initial,category:undefined},[])[0];
+  assert.equal(now.total,300);
+  assert.equal(now.complete,true);
+  assert.equal(now.counted.length,2);
+  const bad=previewImport(csv,{...defaults,correct:true,order:"DMY"},data,"waiver");
+  assert.throws(()=>accept(data,bad,{}));
+});
+test("overlap review only skips exact copies when requested",async t=>{
+  const {page:p}=await open(t);
+  const rows="Date,Description,Amount\n2026-03-01,A,-5\n2026-03-02,B,-7";
+  await upload(p,csv(rows));
+  await click(p,"Confirm import");
+  await upload(p,csv(rows+"\n2026-03-03,C,-3"),"Import CSV");
+  await click(p,"Skip exact matches");
+  await click(p,"Confirm import");
+  assert.match(await body(p),/\$15\.00/);
+});
+test("a damaged envelope can be explicitly erased without touching other storage",async t=>{
+  const {page:p}=await open(t);
+  await saved(p);
+  await p.evaluate(()=>new Promise(resolve=>{
+    localStorage.setItem("unrelated","keep");
+    const r=indexedDB.open("expense-journal");
+    r.onsuccess=()=>{
+      const db=r.result, tx=db.transaction("vault","readwrite");
+      tx.objectStore("vault").put({revision:"invalid"},"ledger");
+      tx.oncomplete=()=>{db.close();resolve();};
+    };
+  }));
+  await p.reload();
+  await p.getByText(/damaged/).first().waitFor();
+  await click(p,"Erase");
+  await click(p,"Erase permanently");
+  await button(p,"Use my data").waitFor();
+  assert.equal(await p.evaluate(()=>localStorage.getItem("unrelated")),"keep");
+  assert.doesNotMatch(await stored(p),/invalid/);
+});

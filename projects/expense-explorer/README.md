@@ -8,7 +8,9 @@ Use UTF-8 CSV with a header, comma, semicolon or tab separators, double quotes a
 
 Review the proposed classifications before confirming. Spending is positive and refunds negative. Only posted purchases less identified refunds count. Transfers, card payments, pending, income and unresolved items appear separately. Dates are inclusive. Only confirm coverage for complete statements. Gaps, missing dates or rejected rows leave coverage partial. Recurring estimates match identical merchant names and amounts in the same account and currency 26–35 days apart.
 
-Exact file replays are recognized per account. Bank IDs are scoped to source and account. Changed IDs, overlapping rows without reliable IDs and same-merchant pending/posted pairs within 14 days may need review. Check changed descriptions or longer settlement delays manually. A skipped row stays skipped on replay of that file.
+Exact file replays are recognized per account. Bank IDs are scoped to source and account. Changed IDs, overlapping rows without reliable IDs and same-merchant pending/posted pairs within 14 days may need review. Check changed descriptions or longer settlement delays manually. **Skip exact matches** applies only to one-to-one matches with prior files. Zero-value lines are ignored. Debit sales and credit returns are counted as purchases and refunds respectively.
+
+To change a classification, open **View transactions** and choose **Review** on the row. To fix a date format, column mapping or statement range, choose the same CSV and account, then **Correct this import**. An ordinary replay keeps all prior decisions. A correction previews the file again and asks you to resolve overlaps before replacing its rows and coverage. Cancel leaves the ledger untouched. Resolve all rejected rows before replacing an import.
 
 ## Bank access
 
@@ -16,7 +18,7 @@ No live Teller control is included. The [authentication](https://www.teller.io/d
 
 ## Questions and disclosure
 
-**Built-in calculations** are local shortcuts. Use the visible prompts, enter a shortcut name, or try “What about groceries?” in the sample. The initial arrow also runs “What if I skip that dinner?” without sending anything. Use filters on your own ledger to set inclusive dates, a comparison, account, category and merchant. Exclusions only affect the view. Undo or reset to restore rows.
+**Built-in calculations** are local shortcuts. Use the visible prompts, enter a shortcut name, or try “What about groceries?” in the sample. The initial arrow also runs “What if I skip that dinner?” without sending anything. Use filters on your own ledger to set inclusive dates, a comparison, account, category and merchant. Merchant searches match any description containing the search text, ignoring case. Check the included names in the receipt. Exclusions only affect the view. Undo or reset to restore rows.
 
 Open **Settings** under the question field. A model interprets your question as a read-only operation. The browser validates the operation, performs the calculation, and renders the scope and receipt. Check the scope, since models can misunderstand a question. Recurring candidates are estimates. Imported descriptions are rendered as text. Neither raw responses nor model-calculated amounts are displayed.
 

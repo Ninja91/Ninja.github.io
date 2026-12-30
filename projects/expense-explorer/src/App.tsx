@@ -5,9 +5,9 @@ import { QuestionSettings } from './components/Settings'
 import { FileUpload } from './components/FileUpload'
 import { Panel } from './components/Panel'
 import { Dashboard } from './components/Dashboard'
-import { fullRange, initial, sample, empty, type Ledger, type Query } from './lib/ledger'
+import { fullRange, initial, sample, empty, kinds, money, type Ledger, type Query, type Row } from './lib/ledger'
 
-import { channelName, derive, erase, persist, readVault, unseal, type Envelope } from './lib/vault'
+import { channelName, derive, erase, persist, readVault, unseal } from './lib/vault'
 
 function App() {
   const [session,setSession] = useState(0)
@@ -16,13 +16,18 @@ function App() {
 }
 
 function Journal({lock}: {lock:()=>void}) {
-  const [record,setRecord] = useState<Envelope | null>()
+  const [stored,setRecord] = useState<Awaited<ReturnType<typeof readVault>>>()
+  const damaged = stored === 'damaged'
+  const record = stored === 'damaged' ? null : stored
+  const [personal, setPersonal] = useState<Ledger>(empty)
+  const [review,setReview] = useState<Row>()
   const [key,setKey] = useState<CryptoKey>()
   const [unavailable,setUnavailable] = useState(false)
   const [saving,setSaving] = useState(false)
   const [storageError,setStorageError] = useState('')
   const channel = useRef<BroadcastChannel | null>(null)
-  const locked = !!record && !key
+  const conflict = !!stored && !key && !!personal.rows.length
+  const locked = !!record && !key && !conflict
   useEffect(() => {
     let active = true
     readVault().then(r => { if (active) setRecord(r) }).catch(() => {
@@ -34,11 +39,11 @@ function Journal({lock}: {lock:()=>void}) {
   useEffect(() => {
     const bus = channel.current
     if (bus) bus.onmessage = () => {
-      if (record) lock()
+      if (key) lock()
       else readVault().then(setRecord).catch(() => setUnavailable(true))
     }
     return () => { if (bus) bus.onmessage = null }
-  },[record,lock])
+  },[key,lock])
   useEffect(() => {
     if (!key) return
     let idle: number
@@ -51,7 +56,7 @@ function Journal({lock}: {lock:()=>void}) {
     }
     function visibility() {
       if (Date.now() >= deadline) lock()
-      else if (!document.hidden) readVault().then(r => { if (r?.revision !== record?.revision) lock() }).catch(lock)
+      else if (!document.hidden) readVault().then(r => { if (r === 'damaged' || r?.revision !== record?.revision) lock() }).catch(lock)
     }
     touch()
     document.addEventListener('visibilitychange',visibility)
@@ -91,16 +96,19 @@ function Journal({lock}: {lock:()=>void}) {
     close()
     setError('')
   }
-  const [personal, setPersonal] = useState<Ledger>(empty)
   const [example, setExample] = useState(true)
   const [panel, setPanel] = useState('')
-  const close = () => { setPanel(''); setStorageError('') }
+  const close = () => { setPanel(''); setStorageError(''); setReview(undefined) }
   async function storage(passphrase: string) {
     if (saving) return
     setSaving(true)
     try {
-      if (panel === 'Erase' && record) {
-        await erase(record)
+      if (conflict || (panel === 'Erase' && !stored) || (panel === 'Unlock' && !locked) || (panel === 'Save on device' && stored)) {
+        setStorageError('Storage changed in another tab. Cancel and check your ledger.')
+        return
+      }
+      if (panel === 'Erase' && stored) {
+        await erase(stored)
         channel.current?.postMessage('deleted')
         lock()
       } else if (record) {
@@ -124,13 +132,13 @@ function Journal({lock}: {lock:()=>void}) {
     } finally { setSaving(false) }
   }
   const data = example ? sample : personal
-  async function save(next: Ledger) {
+  async function save(next: Ledger, keepScope = false) {
     if (record && key) {
       setRecord(await persist(record,key,record.salt,{ledger:next,routerKey:settings.remember ? settings.routerKey : undefined}))
       channel.current?.postMessage('saved')
-    } else if (record) throw Error('Unlock the saved ledger first.')
+    } else if (locked) throw Error('Unlock the saved ledger first.')
     setPersonal(next)
-    switchData(next)
+    if (!keepScope) switchData(next)
     close()
   }
   function switchData(next: Ledger) {
@@ -215,11 +223,18 @@ function Journal({lock}: {lock:()=>void}) {
         <button aria-label="Switch theme" onClick={() => setDark(!(dark ?? matchMedia('(prefers-color-scheme: dark)').matches))}><Moon className="moon"/><Sun className="sun"/></button>
       </header>
       {unavailable && <p role="status">Storage unavailable or damaged. Use temporary mode or check browser settings and reload.</p>}
-      {(record || !!personal.rows.length) && <div className="actions">
-        {!unavailable && !record && <button onClick={() => show('Save on device')}>Save on device</button>}
+      {damaged && <p role="status">The saved ledger is damaged. It will stay untouched unless you erase it.</p>}
+      {conflict && <p role="status">Another tab saved a ledger. Your temporary rows are still here. Keep working in this tab or discard them to access the saved ledger.</p>}
+      {(stored || !!personal.rows.length) && <div className="actions">
+        {!unavailable && !stored && <button onClick={() => show('Save on device')}>Save on device</button>}
         {key && <button onClick={() => { channel.current?.postMessage('lock'); lock() }}>Lock</button>}
-        {record && <button onClick={() => show('Erase')}>Erase</button>}
+        {stored && !conflict && <button onClick={() => show('Erase')}>Erase</button>}
+        {!!personal.rows.length && !key && <button onClick={() => show('Discard temporary data')}>Discard temporary data</button>}
       </div>}
+      {panel === 'Discard temporary data' && <Panel title={panel} close={close}>
+        <p>Clear unsaved transactions and credentials from this tab? This cannot be undone. Any encrypted ledger stays on this device.</p>
+        <button className="primary" onClick={lock}>Discard and reset</button>
+      </Panel>}
       {['Save on device','Unlock','Erase'].includes(panel) && <Panel title={panel} close={close}>
         <form autoComplete="off" onSubmit={e => { e.preventDefault(); void storage(String(new FormData(e.currentTarget).get('pass') ?? '')) }}>
           {panel === 'Erase' ? <p>Permanently delete this saved ledger and its saved key in this browser? Other sites and projects are untouched.</p> : <>
@@ -260,7 +275,27 @@ function Journal({lock}: {lock:()=>void}) {
           <button className="primary">Apply filters</button>
         </form>
       </details>}
-      <Dashboard data={data} query={query} example={example} excluded={excluded} toggle={toggle} reset={reset} key={JSON.stringify(query)} />
+      <Dashboard data={data} query={query} example={example} excluded={excluded} toggle={toggle} reset={reset}
+        review={example ? undefined : row => { setReview(row); show('Review transaction') }} key={JSON.stringify(query)} />
+      {review && <Panel title={panel} close={close}>
+        <p>{review.date} · {review.merchant} · {money(review.amount,review.currency)}</p>
+        <form onSubmit={async e => {
+          e.preventDefault()
+          const kind = kinds.find(k => k === new FormData(e.currentTarget).get('kind'))
+          if (!kind || saving) return
+          setSaving(true)
+          try {
+            await save({...personal, rows:personal.rows.map(r => r.id === review.id ? {...r,kind} : r)},true)
+          } catch { setStorageError('Could not save the classification. Check storage or reload.') }
+          finally { setSaving(false) }
+        }}>
+          <label>Classification<select name="kind" defaultValue={review.kind}>
+            {kinds.filter(k => !(k === 'Refund' && review.amount > 0 || k === 'Purchase' && review.amount < 0)).map(k => <option key={k}>{k}</option>)}
+          </select></label>
+          {storageError && <p role="alert">{storageError}</p>}
+          <button className="primary" disabled={saving}>Update classification</button>
+        </form>
+      </Panel>}
       {panel === 'Question settings' && <Panel title={panel} close={close}>
         <QuestionSettings settings={settings} apply={configure} unlocked={!!key}/>
       </Panel>}
