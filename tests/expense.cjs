@@ -70,3 +70,65 @@ test("row changes, missing coverage, currency and account boundaries", async () 
   data.coverage = [];
   assert.equal(evaluate(data, initial, [])[0].now.complete, false);
 });
+
+const csv = (text) => ({ name: "bank.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+const upload = async (p, file, action = "Use my data") => {
+  await click(p, action);
+  await p.getByLabel("Bank CSV").setInputFiles(file);
+  await p.getByText(/accepted|already imported|No valid|header/i).first().waitFor();
+};
+const purchases = 'Date,Description,Amount,ID,Status,Category\n2026-03-13,"Élan, Inc",-18,a,posted,Travel\n2026-03-13,"Élan, Inc",-18,b,posted,Travel\n2026-03-14,Harbor,-70,c,pending,Travel\n2026-02-30,Invalid,-60,d,posted,Travel';
+test("CSV preview holds uncertain matches, preserves cancel and prevents replay", async t => {
+  const { page: p, requests } = await open(t);
+  await upload(p, csv(purchases));
+  assert.match(await body(p), /3 accepted.*1 rejected/);
+  await click(p, "Cancel");
+  assert.match(await body(p), /Juniper/);
+  await upload(p, csv(purchases));
+  await click(p, "Confirm import");
+  assert.match(await body(p), /\$36\.00/);
+  assert.match(await body(p), /Partial data/);
+  await upload(p, csv(purchases), "Import CSV");
+  assert.match(await body(p), /already imported/i);
+  await click(p, "Cancel");
+  const posted = csv("Date,Description,Amount,Status\n2026-03-16,Harbor,-89,posted");
+  await upload(p, posted, "Import CSV");
+  assert.ok(await button(p, "Confirm import").isDisabled());
+  await p.getByLabel(/Resolve row/).selectOption({ label: "Replace pending" });
+  await click(p, "Confirm import");
+  assert.match(await body(p), /\$125\.00/);
+  assert.doesNotMatch(await body(p), /Pending/);
+  await click(p, "View transactions");
+  assert.match(await body(p), /Élan, Inc/);
+  assert.deepEqual(requests, []);
+});
+test("downloaded sample round trips on the production path", async t => {
+  const { page: p, requests } = await open(t);
+  await click(p, "Use my data");
+  const download = p.waitForEvent("download");
+  await p.getByText("Download sample CSV").click();
+  await p.getByLabel("Bank CSV").setInputFiles(await (await download).path());
+  await click(p, "Confirm import");
+  await click(p, "View transactions");
+  assert.match(await body(p), /Juniper/);
+  assert.match(await body(p), /\$763\.73/);
+  assert.deepEqual(requests, []);
+});
+test("calendar boundaries, refunds, subunits, missing classifications, changed IDs and statement gaps", async () => {
+  const { previewImport, defaults, accept } = await import("../projects/expense-explorer/src/lib/import.ts");
+  const { empty, evaluate, initial, mergeCoverage } = await ledger();
+  const text = "Date;Description;Debit;Credit;Type;ID\n28/02/2026;A;1,005;;Purchase;a\n01/03/2026;B;1,005;;Purchase;b\n31/03/2026;C;;0,125;Refund;c\n31/03/2026;D;;1,000;;d\n31/03/2026;E;5;;Transfer;e\n31/03/2026;F;5;;Card payment;f";
+  const settings = { ...defaults, separator: ";", decimal: ",", order: "DMY", currency: "KWD", from: "2026-02-01", to: "2026-03-31" };
+  const data = accept(empty, previewImport(text, settings, empty, "file"), {});
+  const result = evaluate(data, { ...initial, category: undefined }, [])[0];
+  assert.equal(result.delta, -125);
+  assert.equal(result.now.total, 880);
+  assert.equal(result.now.groups.length, 3);
+  assert.ok(result.now.complete);
+  const again = previewImport(text.replace("B;1,005", "B;2,005"), settings, data, "next");
+  assert.equal(again.conflicts.length, 1);
+  assert.equal(again.duplicates, 5);
+  const coverage = data.coverage[0];
+  assert.equal(mergeCoverage([{...coverage,to:"2026-02-25"}, {...coverage,from:"2026-02-27"}]).length, 2);
+  assert.throws(() => previewImport('Date,Amount,Description\n2026-03-01,-1,"broken', defaults, empty, "bad"));
+});

@@ -95,3 +95,22 @@ footer { margin-top:32px }
   .metrics { flex-direction:column; gap:4px }
   .metrics button { width:100%; font-size:17px }
 }
+dialog { background:var(--paper); color:var(--fg); padding:0 24px 24px; width:min(650px,94vw); border:1px solid var(--rule); max-height:90dvh; overscroll-behavior:contain }
+dialog::backdrop { background:#19160f70 }
+dialog .line:first-child { position:sticky; top:0; background:var(--paper); z-index:1; margin-bottom:16px }
+dialog h2 { margin:0; font-size:27px }
+dialog p { margin:12px 0 }
+dialog a,summary { display:block; cursor:pointer; color:var(--hot); padding:10px 0; text-decoration:underline; text-underline-offset:4px }
+summary { display:list-item }
+fieldset { padding:0; border:0; margin:16px 0 0 }
+legend { padding:0; font-size:20px }
+label { display:block; font-size:14px; margin:8px 0 }
+label input:not([type=checkbox]),select { display:block; margin-top:4px; padding:8px; width:100%; border:1px solid var(--quiet); font-size:16px; min-height:44px; background:var(--paper); border-radius:2px }
+input[type=checkbox] { accent-color:var(--hot); width:18px; height:18px; vertical-align:middle }
+.fields,.preview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:0 16px; align-items:center }
+.preview { padding:12px 0; border-top:1px dashed var(--rule) }
+.match { grid-column:1/-1; background:var(--wash); padding:8px }
+.primary { color:var(--paper); background:var(--hot); padding:8px 16px; margin:12px 0; border-radius:3px }
+.primary:hover { color:var(--paper) }
+.filter { margin:8px 0 16px; border-bottom:1px solid var(--rule) }
+@media(max-width:620px) { dialog { padding:0 14px 16px } dialog h2 { font-size:23px } }
