@@ -5,7 +5,7 @@ Expense Explorer is a Vite + React app embedded inside the portfolio site at `pr
 ## Development
 
 - `npm run dev` starts the local Vite dev server.
-- `npm run build` performs a clean production build using `index.html.source` as the source template and restores the checked-in deploy entrypoint afterward.
+- `npm run build` performs a clean production build using `index.html.source` as the source template, then copies the built `index.html` and `assets/` into place as the checked-in deploy.
 - `npm run build:check` runs the raw Vite pipeline directly and is mainly useful when validating the generated `index.html`.
 - `npm run preview` serves the generated `dist/` output locally.
 
