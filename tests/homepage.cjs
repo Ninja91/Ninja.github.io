@@ -23,6 +23,27 @@ async function portfolioPage(browser, options, onAsset, origin = home) {
   return page;
 }
 
+// Tests care about the settled state, not about watching 2.9 seconds of
+// sunset. Seek finite animations to their end once both prints exist, so
+// seeking can't race the fade preparation. Real time stays where it's the
+// point: the lossless screencast, stalled/failed prints, ripples, and one
+// genuine late reversal. Don't use playbackRate here; rainier.js reads a
+// rate other than 1/-1 as a reversal.
+async function settle(page, selector) {
+  if (await page.locator("html.turning").count()) {
+    await page.waitForFunction(() => document.querySelectorAll(".print canvas").length === 2);
+    await page.evaluate(() => {
+      for (const a of document.getAnimations()) {
+        const { duration, iterations } = a.effect.getTiming();
+        if (Number.isFinite(iterations) && Number.isFinite(duration)) {
+          a.currentTime = a.playbackRate < 0 ? 0 : duration;
+        }
+      }
+    });
+  }
+  await page.waitForSelector(selector);
+}
+
 test("day, projects, night, and keyboard return", async (t) => {
   const browser = await chromium.launch({ channel: "chrome" });
   t.after(() => browser.close());
@@ -451,7 +472,7 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   const scene = await page.locator("figure").boundingBox();
   const tap = (x, y) => page.touchscreen.tap(scene.x + x * scene.width, scene.y + y * scene.height);
   await tap(0.68, 0.24);
-  await page.waitForSelector("html.night.dark:not(.turning)");
+  await settle(page, "html.night.dark:not(.turning)");
   assert.deepEqual(await paperPixel(), [21, 31, 41], "Night keeps its own palette");
   assert.ok(await page.locator(".starlight").isVisible());
   await tap(0.55, 0.74);
@@ -467,9 +488,9 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   });
   await tap(0.68, 0.40);
   assert.ok(await page.locator("#ideas").isVisible(), "Tapping the rising sun reverses dawn");
-  await page.waitForSelector("html.night.dark:not(.turning)");
+  await settle(page, "html.night.dark:not(.turning)");
   await tap(0.65, 0.25);
-  await page.waitForSelector("html:not(.night, .dark, .turning)");
+  await settle(page, "html:not(.night, .dark, .turning)");
   assert.deepEqual(await paperPixel(), dayPaper, "Day stays light after dawn finishes");
   // The rendered heading, active hit targets and accessible view change together.
   await page.locator('.modes a[href="#night"]').click();
@@ -480,7 +501,7 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   await page.locator('.modes a[href="#day"]').click();
   assert.equal(await page.locator(".heading:visible").count(), 1);
   assert.ok(await page.locator("#work").isVisible());
-  await page.waitForSelector("html:not(.night, .dark, .turning)");
+  await settle(page, "html:not(.night, .dark, .turning)");
   // A late reversal, after the title and biography have changed, also retreats.
   await page.locator('.modes a[href="#night"]').click();
   await page.waitForFunction(() => document.querySelector(".solar").getAnimations()[0]?.currentTime > 2200);
@@ -489,14 +510,15 @@ test("tapping the sun and moon changes light and tapping the lake reveals a glin
   assert.ok(await page.locator(".bio.by-night").isVisible(), "The text follows the retreating light");
   const margin = await paperPixel();
   assert.ok(margin[0] < 75 && margin[2] > margin[0], "A late reversal should still show blue night paper");
-  await page.waitForSelector("html:not(.night, .dark, .turning)");
+  await settle(page, "html:not(.night, .dark, .turning)");
   assert.ok(await page.locator("#work").isVisible());
   assert.ok(await page.locator(".bio.by-day").isVisible());
   // Reading an answer should not interrupt the changing light.
   await page.locator('.modes a[href="#night"]').click();
   await page.locator("#piano summary").click();
   await page.locator("html.turning #piano[open] .more").waitFor({ state: "visible", timeout: 1500 });
-  await page.locator("html.night.dark #piano[open] .more").waitFor({ state: "visible" });
+  await settle(page, "html.night.dark:not(.turning)");
+  assert.ok(await page.locator("#piano[open] .more").isVisible());
 });
 
 test("Rainier changes light and a moving pointer disturbs only the lake", async (t) => {
@@ -578,7 +600,7 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
       await page.waitForFunction(
         () => Number(getComputedStyle(document.querySelector(".afterglow")).opacity) > 0.6,
       );
-      await page.locator("html.night:not(.turning)").waitFor({ state: "attached" });
+      await settle(page, "html.night:not(.turning)");
       const stars = await scene.locator(".stars circle").evaluateAll(nodes => nodes.map(node => {
         const [a] = node.getAnimations();
         const { duration, delay } = a.effect.getTiming();
@@ -652,7 +674,7 @@ test("Rainier changes light and a moving pointer disturbs only the lake", async 
     return animation && animation.currentTime > 1400 && animation.currentTime < 2250;
   });
   await page.getByRole("button", { name: "Show Explorations" }).click();
-  await page.locator("html.night.dark:not(.turning)").waitFor({ state: "attached" });
+  await settle(page, "html.night.dark:not(.turning)");
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(await scene.evaluate(el => el.getAnimations({ subtree: true }).length), 0, "Night sky stays still");
   await page.getByRole("button", { name: "Show Work" }).click();
@@ -744,7 +766,7 @@ test("mobile loads one print and navigation works while the second is pending", 
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await page.waitForFunction(() => document.querySelector(".solar").getAnimations()[0]?.playState === "running");
   assert.ok(await page.locator("html.turning").count(), "Scrolling should preserve dusk");
-  await page.locator("html.dark:not(.turning)").waitFor({ state: "attached" });
+  await settle(page, "html.dark:not(.turning)");
 });
 
 test("a blocked font and a late print do not prevent night motion", async (t) => {
@@ -782,7 +804,7 @@ test("a blocked font and a late print do not prevent night motion", async (t) =>
   await page.locator("html.dark .starlight").waitFor();
   await page.locator(".sky-switch").click();
   await page.waitForSelector("html.turning");
-  await page.waitForSelector("html:not(.dark, .turning)");
+  await settle(page, "html:not(.dark, .turning)");
 });
 
 test("failed artwork keeps the requested theme and a recovery restores the print", async (t) => {
