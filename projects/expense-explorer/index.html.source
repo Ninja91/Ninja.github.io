@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Explore sample spending or check a bank CSV in your browser. Trace each answer to the transactions behind it." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27%23a2361b%27 d=%27M4 2h16v20l-4-2-4 2-4-2-4 2z%27/%3E%3C/svg%3E">
     <title>Expense Explorer</title>
   </head>
   <body>

@@ -331,3 +331,105 @@ test("rate limits, authentication failures, interrupted output, and timeouts can
     assert.equal(attempts,5);
   } finally { global.fetch = original; }
 });
+
+test("the portfolio links the served build and this source tree", async t => {
+  const {page:p} = await open(t);
+  await p.goto(site + "/index.html");
+  const card = p.locator("#projects article").filter({hasText:"Expense Explorer"});
+  assert.match(await card.textContent(), /CSV/);
+  assert.equal(await card.getByLabel(/Code for Expense Explorer/).getAttribute("href"),
+    "https://github.com/Ninja91/Ninja.github.io/tree/master/projects/expense-explorer");
+  assert.equal(await card.getByLabel("Open Expense Explorer").getAttribute("href"),"projects/expense-explorer/index.html");
+});
+
+test("themes, touch, keyboard, reduced motion and production assets at phone and desktop widths", async t => {
+  const {page:p,requests} = await open(t,{hasTouch:true,reducedMotion:"reduce"});
+  const fit = async () => assert.deepEqual(await p.evaluate(() => {
+    const issues = [];
+    if (document.documentElement.scrollWidth > innerWidth) issues.push("page");
+    for (const el of document.querySelectorAll("button, .figure, input, dialog, h1")) {
+      if (el.offsetWidth && (el.getBoundingClientRect().right > innerWidth + 1 || el.getBoundingClientRect().left < -1))
+        issues.push(el.tagName);
+    }
+    return issues;
+  }),[]);
+  for (const width of [320,390,768,1440]) {
+    await p.setViewportSize({width,height:720});
+    for (const colorScheme of ["light","dark"]) {
+      await p.emulateMedia({colorScheme});
+      assert.equal(await p.locator(".paper").evaluate(e=>getComputedStyle(e).colorScheme), colorScheme);
+      await fit();
+      await button(p,"View transactions").tap();
+      await fit();
+      await button(p,"Hide transactions").press("Enter");
+      const trigger = button(p,"Use my data");
+      await trigger.press("Enter");
+      await fit();
+      await p.keyboard.press("Escape");
+      await p.waitForFunction(()=>!document.querySelector("dialog"));
+      assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+    }
+  }
+  await p.setViewportSize({width:320,height:430});
+  await p.getByLabel("Ask a question").focus();
+  await p.keyboard.press("Enter");
+  assert.match(await body(p),/−\$12\.00/);
+  await p.evaluate(()=>document.fonts.ready);
+  assert.ok(await p.evaluate(()=>[...document.fonts].filter(f=>f.status==="loaded").length >= 3));
+  assert.equal(await p.evaluate(()=>document.getAnimations().length),0);
+  await p.setViewportSize({width:720,height:450});
+  await p.evaluate(()=>document.documentElement.style.zoom="200%");
+  await fit();
+  await upload(p,csv("Date,Description,Amount\n2026-03-14,"+"X".repeat(180)+",-999999999.99"));
+  await click(p,"Confirm import");
+  await click(p,"View transactions");
+  await fit();
+  assert.match(await body(p),/\$999,999,999\.99/);
+  assert.deepEqual(requests,[]);
+});
+
+test("each number opens its evidence and all other meals are a reversible scenario", async t => {
+  const {page:p} = await open(t);
+  await click(p,"$226.00");
+  assert.match(await p.locator("#receipt").innerText(),/Feb 1 – Feb 28, 2026/);
+  await click(p,"Hide transactions");
+  await click(p,"$12.00");
+  assert.match(await body(p),/−\$12.00/);
+  await click(p,"Undo");
+  assert.match(await body(p),/\+\$84.00/);
+});
+
+test("idle lock clears drafts and ciphertext damage is never overwritten on unlock", async t => {
+  const {page:p} = await open(t);
+  await p.clock.install();
+  await saved(p);
+  await p.getByLabel("Ask a question").fill("QuartzFiction");
+  await p.clock.fastForward(301000);
+  await button(p,"Unlock").waitFor();
+  assert.equal(await p.getByLabel("Ask a question").inputValue(),"");
+  await p.evaluate(()=>new Promise(resolve=>{
+    const r=indexedDB.open("expense-journal");
+    r.onsuccess=()=>{
+      const db=r.result, tx=db.transaction("vault","readwrite"), s=tx.objectStore("vault");
+      const v=s.get("ledger");
+      v.onsuccess=()=>{ new Uint8Array(v.result.ciphertext)[0]^=1; s.put(v.result,"ledger"); };
+      tx.oncomplete=()=>{db.close();resolve();};
+    };
+  }));
+  await p.reload();
+  const before=await stored(p);
+  await unlock(p);
+  await p.getByRole("alert").waitFor();
+  assert.equal(before,await stored(p));
+});
+
+test("unavailable storage does not block the sample or temporary imports", async t => {
+  const {page:p} = await open(t);
+  await p.addInitScript(()=>Object.defineProperty(window,"indexedDB",{get(){throw Error("blocked");}}));
+  await p.reload();
+  await p.getByText(/Storage unavailable/).waitFor();
+  await upload(p,csv(purchases));
+  await click(p,"Confirm import");
+  assert.match(await body(p),/\$36\.00/);
+  assert.equal(await button(p,"Save on device").count(),0);
+});

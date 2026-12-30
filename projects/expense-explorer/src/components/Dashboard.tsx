@@ -33,20 +33,23 @@ export function Dashboard({data, query, excluded, example, toggle, reset}: Props
     setOpen(true)
     requestAnimationFrame(() => document.getElementById('receipt')?.focus())
   }
+  function figure(amount: number) {
+    return <button onClick={reveal}>{usd(amount)}</button>
+  }
   return <>
     <div className="top">
-      <h1>{dinner ? <>Why did dining<br/> go up in <i>March?</i></> :
+      <h1>{dinner && excluded.length ? <>What changes<br/> <i>without it?</i></> : dinner ? <>Why did dining<br/> go up in <i>March?</i></> :
         <>{title}<i>{query.category ? ' on ' + query.category : ''}?</i></>}</h1>
       <Illustration subject={dinner ? 'Juniper' : query.op === 'recurring' ? 'Subscriptions' : query.category} />
     </div>
     <div aria-live="polite">
-      {worked && <p className="copy">You spent <em>{usd(answers[0].delta!)} more</em>, up from {usd(answers[0].prior!.total!)} to {usd(answers[0].now.total!)}.
-        One dinner at Juniper cost {usd(dinner.amount)}. All your other meals added up to {usd(dinner.amount - answers[0].delta!)} less.</p>}
+      {worked && <p className="copy">You spent <em>{figure(answers[0].delta!)} more</em>, up from {figure(answers[0].prior!.total!)} to {figure(answers[0].now.total!)}.
+        One dinner at Juniper cost {figure(dinner.amount)}. All your other meals added up to <button title="Exclude Juniper and view transactions" onClick={() => { toggle(dinner.id); reveal() }}>{usd(dinner.amount - answers[0].delta!)}</button> less.</p>}
       {!worked && <p className="copy">{scope || 'All categories'} · {range(query)}
         {query.prior && <> vs. {range(query.prior)}</>}</p>}
       {query.op === 'recurring' && <p>Estimates only. Posted purchases at the same merchant for the same amount on one account, 26–35 days apart.</p>}
       {worked && <div className="ticket"><time>{dateLabel(dinner.date)}</time><div>Juniper<small>Dining · Seattle</small></div>
-        <button className="figure" onClick={reveal}>{usd(dinner.amount)}</button></div>}
+        <button className="figure" aria-label="View Juniper in receipt" onClick={reveal}>{usd(dinner.amount)}</button></div>}
       {!answers.length && <p>No matching account or currency. Reset to try again.</p>}
       {answers.map(({currency,now,prior,delta}) => <section key={currency}>
         {!worked && <div className="metrics">
@@ -73,7 +76,7 @@ export function Dashboard({data, query, excluded, example, toggle, reset}: Props
     </div>
     <section id="receipt" tabIndex={-1} hidden={!open} aria-label="Receipt">
       <h2>Receipt</h2>
-      <p className="note">Posted purchases less refunds. Exclusions apply until you undo or reset.</p>
+      <p className="note">{query.op === 'recurring' ? 'Estimated repeats only.' : 'Posted purchases less refunds.'} Exclusions apply until you undo or reset.</p>
       {open && answers.map(({currency, now, prior, delta}) => <div key={currency}>
         {[prior,now].map(p => p && <section key={p.from}>
           <h3>{range(p)} · {currency}</h3>
