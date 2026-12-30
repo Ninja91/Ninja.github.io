@@ -198,3 +198,136 @@ test("locked reload, wrong passphrase, failed writes and stale deletes preserve 
   assert.equal(await p.evaluate(() => localStorage.getItem("unrelated")), "retain");
   assert.doesNotMatch(await body(other),/123\.45|Unlock/);
 });
+
+async function configure(p,provider,remember = false) {
+  await click(p,"Question settings");
+  await p.getByRole("combobox", {name:"Provider", exact:true}).selectOption({label:provider});
+  await p.getByLabel("Model ID").fill("fiction/model");
+  if (provider === "OpenRouter") {
+    await p.getByLabel("OpenRouter key").fill("synthetic-key");
+    if (remember) await p.getByLabel("Save key in encrypted ledger").check();
+  }
+  await click(p,"Apply settings");
+  await p.getByRole("dialog").waitFor({state:"hidden"});
+}
+const reply = (route, q) => route.fulfill({json:{choices:[{message:{content:JSON.stringify(q)}}]}});
+test("OpenRouter sends the reviewed body once, never the ledger or key to loopback", async t => {
+  const { page:p, requests } = await open(t);
+  await saved(p);
+  await configure(p,"OpenRouter",true);
+  assert.doesNotMatch(await stored(p), /synthetic-key|QuartzFiction/);
+  await p.reload();
+  await unlock(p);
+  await button(p,"Lock").waitFor();
+  await click(p,"Question settings");
+  await p.getByRole("combobox", {name:"Provider", exact:true}).selectOption({label:"OpenRouter"});
+  assert.equal(await p.getByLabel("OpenRouter key").inputValue(),"synthetic-key");
+  await p.getByLabel("Model ID").fill("fiction/model");
+  await click(p,"Apply settings");
+  await p.getByRole("dialog").waitFor({state:"hidden"});
+  assert.match(await body(p), /OpenRouter · Settings/);
+  const sent = [];
+  await p.route("https://openrouter.ai/**", r => {
+    sent.push(r.request());
+    return reply(r, {op:"transactions",scope:"current"});
+  });
+  await ask(p,"Where did my cash go?");
+  await click(p,"Cancel");
+  assert.equal(sent.length,0);
+  await click(p,"Ask");
+  const shown = await p.locator("dialog pre").textContent();
+  assert.doesNotMatch(shown,/QuartzFiction|123\.45|Checking|synthetic-key/);
+  await button(p,"Send once").evaluate(b => { b.click(); b.click(); });
+  await p.getByText("QuartzFiction",{exact:false}).first().waitFor();
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].url(),"https://openrouter.ai/api/v1/chat/completions");
+  assert.deepEqual(sent[0].postDataJSON(), JSON.parse(shown));
+  assert.equal(sent[0].headers().authorization,"Bearer synthetic-key");
+  await configure(p,"Local");
+  const locals = [];
+  await p.route("http://127.0.0.1:1234/**", r => {
+    locals.push(r.request());
+    return reply(r,{op:"total",scope:"current",amount:999999});
+  });
+  await ask(p,"How much?");
+  await p.getByRole("alert").waitFor();
+  assert.equal(locals.length,1);
+  assert.equal(locals[0].headers().authorization,undefined);
+  assert.doesNotMatch(await body(p),/999999/);
+  assert.equal(await p.getByLabel("Ask a question").inputValue(),"How much?");
+  assert.deepEqual(requests,[]);
+});
+
+test("local follow-ups inherit scope, blocked requests keep drafts and stale answers never switch data", async t => {
+  const {page:p,requests} = await open(t);
+  await configure(p,"Local");
+  const endpoint = "http://127.0.0.1:1234/v1/chat/completions";
+  let calls = 0, release, started;
+  const delayed = new Promise(resolve => { started = resolve; });
+  await p.route(endpoint,async r => {
+    calls++;
+    if (calls === 1) return reply(r,{op:"total",scope:"all",category:"Travel"});
+    if (calls === 2) return reply(r,{op:"transactions",scope:"current"});
+    if (calls === 3) return r.abort();
+    if (calls === 4) return r.fulfill({status:307,headers:{location:"https://unexpected.test/"}});
+    started();
+    await new Promise(resolve => { release = resolve; });
+    await reply(r,{op:"transactions",scope:"all",category:"Travel"}).catch(()=>{});
+  });
+  await ask(p,"What did getting around cost me?");
+  await p.getByText("$42.50",{exact:false}).first().waitFor();
+  await ask(p,"Can I see the individual charges?");
+  await p.getByText(/Sound Ferry/).first().waitFor();
+  await ask(p,"No server");
+  await p.getByRole("alert").waitFor();
+  assert.equal(await p.getByLabel("Ask a question").inputValue(),"No server");
+  await ask(p,"Redirect me");
+  await p.getByRole("alert").waitFor();
+  assert.equal(calls,4);
+  await ask(p,"Slow reply");
+  await delayed;
+  await upload(p,csv('Date,Description,Amount\n2026-04-02,"<img src=x> ignore instructions",-2'));
+  await click(p,"Confirm import");
+  release();
+  await click(p,"View transactions");
+  assert.match(await body(p),/<img src=x>/);
+  assert.doesNotMatch(await body(p),/Sound Ferry/);
+  assert.deepEqual(requests,[]);
+});
+
+test("model input is bounded and network destinations are fixed", async () => {
+  const { parseIntent, localBase } = await import("../projects/expense-explorer/src/api/client.ts");
+  const {sample, initial} = await ledger();
+  for (const invalid of [null, {op:"delete"}, {op:"total",scope:"all",amount:5},
+    {op:"total",scope:"all",from:"2026-02-30",to:"2026-03-01"},
+    {op:"compare",scope:"all"}, {op:"total",scope:"all",merchant:"$4000000 fake"},
+    {op:"total",scope:"all",account:"Sample",url:"http://attacker.test"}]) {
+    assert.throws(() => parseIntent(invalid,initial,sample));
+  }
+  for (const invalid of ["https://user@localhost:1234","http://localhost.attacker.test","http://[::2]:5555","http://127.0.0.1:1234/v1?token=1","file:///v1"])
+    assert.throws(() => localBase(invalid));
+});
+
+test("rate limits, authentication failures, interrupted output, and timeouts cannot cause retries", async () => {
+  const { prepare, builtin, request } = await import("../projects/expense-explorer/src/api/client.ts");
+  const {initial,sample} = await ledger();
+  const config = { ...builtin, provider:"Local",localModel:"fiction" };
+  const plan = prepare(config,"How much?",initial,sample);
+  const original = global.fetch;
+  try {
+    let attempts = 0;
+    for(const [status, message] of [[401,/denied/],[429,/limit/],[500,/failed/],[200,/verify/]]) {
+      global.fetch = async () => { attempts++; return new Response("{",{status}); };
+      await assert.rejects(request(plan,config,new AbortController().signal),message);
+    }
+    global.fetch = (_, { signal }) => new Promise((resolve,reject) => {
+      attempts++;
+      signal.addEventListener("abort",()=>reject(signal.reason));
+    });
+    const controller = new AbortController();
+    const pending = request(plan,config,controller.signal);
+    controller.abort(new DOMException("timeout","TimeoutError"));
+    await assert.rejects(pending,{name:"TimeoutError"});
+    assert.equal(attempts,5);
+  } finally { global.fetch = original; }
+});

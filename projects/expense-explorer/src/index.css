@@ -114,3 +114,5 @@ input[type=checkbox] { accent-color:var(--hot); width:18px; height:18px; vertica
 .primary:hover { color:var(--paper) }
 .filter { margin:8px 0 16px; border-bottom:1px solid var(--rule) }
 @media(max-width:620px) { dialog { padding:0 14px 16px } dialog h2 { font-size:23px } }
+pre { background:var(--wash); white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; font:13px/1.5 var(--mono) }
+.prompt button[type=button] { width:auto; font:14px Shore,Arial,sans-serif }
