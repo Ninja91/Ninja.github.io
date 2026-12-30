@@ -1,49 +1,72 @@
-// Exercise the checked-in deploy with local files, dummy credentials and a mocked API.
+// Node 24, Chrome and playwright-core. Intercept the actual checked-in page.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { join } = require("node:path");
 const { chromium } = require("playwright-core");
-
-test("one analysis per valid settings save, with a readable year on mobile", async t => {
+const site = "https://site.test";
+const url = site + "/projects/expense-explorer/index.html";
+const button = (p, name) => p.getByRole("button", { name, exact: typeof name === "string" });
+const click = (p, name) => button(p, name).click();
+const ask = async (p, question) => {
+  await p.getByLabel("Ask a question").fill(question);
+  await click(p, "Ask");
+};
+const body = p => p.locator("body").innerText();
+async function open(t, options = {}) {
   const browser = await chromium.launch({ channel: "chrome" });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 320, height: 760 } });
-  const monthly = Array.from({ length: 12 }, (_, i) => ({ month: "Month " + (i + 1), amount: i + 1 }));
-  let jobs = 0, polls = 0;
-  await page.route("**/*", route => {
-    const url = new URL(route.request().url());
-    if (url.host === "site.test") return route.fulfill({ path: join(__dirname, "..", url.pathname) });
-    if (url.pathname.endsWith("/applications/insights_app")) return route.fulfill({ json: { request_id: ++jobs } });
-    if (url.pathname.includes("/insights_app/requests/")) {
-      polls++;
-      return route.fulfill({ json: { status: "completed", output: { trends: { monthly } } } });
-    }
+  const context = await browser.newContext(options);
+  context.setDefaultTimeout(3500);
+  const requests = [], errors = [];
+  context.on("page", p => p.on("pageerror", e => errors.push(e.message)));
+  t.after(() => assert.deepEqual(errors, []));
+  await context.route("**/*", route => {
+    const u = new URL(route.request().url());
+    if (u.origin === site) return route.fulfill({ path: join(__dirname, "..", u.pathname) });
+    requests.push(u.origin);
     return route.abort();
   });
-  await page.goto("https://site.test/projects/expense-explorer/index.html");
-  async function save(key) {
-    await page.getByRole("button", { name: "Setup" }).click();
-    await page.getByPlaceholder("tl_apiKey_...").fill(key);
-    await page.getByRole("button", { name: "Connect Pipeline" }).click();
-    await page.getByText("Spending Momentum").waitFor();
-    await page.waitForLoadState("networkidle");
-  }
-  await save("first");
-  assert.deepEqual([jobs, polls], [1, 1]);
-  const bars = page.getByRole("list", { name: "Monthly spending" }).getByRole("listitem");
-  assert.equal(await bars.count(), 12);
-  assert.ok(await bars.evaluateAll(items => items.every(item => item.offsetWidth > 0)));
-  await bars.last().focus();
-  await page.getByText("Month 12: $12", { exact: true }).waitFor();
-  await save("second");
-  assert.deepEqual([jobs, polls], [2, 2]);
-  await page.reload();
-  await page.getByText("Spending Momentum").waitFor();
-  assert.deepEqual([jobs, polls], [3, 3]);
-  await save("");
-  assert.deepEqual([jobs, polls], [3, 3]);
-  await page.reload();
-  await page.getByRole("button", { name: "Try Demo" }).click();
-  assert.equal(await bars.count(), 4);
-  assert.deepEqual([jobs, polls], [3, 3]);
+  const page = await context.newPage();
+  await page.goto(url);
+  return { page, context, requests };
+}
+
+test("shipped Journal reconciles offline, including exclusions and Undo", async t => {
+  const { page: p, context, requests } = await open(t);
+  assert.match(await body(p), /Juniper/);
+  await context.setOffline(true);
+  await p.route("**/*", r => { requests.push(r.request().url()); return r.abort(); });
+  assert.match(await body(p), /\$96\.00/);
+  await click(p, "View transactions");
+  for (const value of ["$226.00", "$310.00", "+$84.00", "Mar 14"]) assert.ok((await body(p)).includes(value));
+  await click(p, "Exclude that dinner");
+  assert.match(await body(p), /\$214\.00/);
+  assert.match(await body(p), /−\$12\.00/);
+  await click(p, "Undo");
+  assert.match(await body(p), /\+\$84\.00/);
+  await click(p, "Groceries");
+  assert.match(await body(p), /\$78\.25/);
+  await click(p, "Travel");
+  assert.match(await body(p), /\$42\.50/);
+  await click(p, "Subscriptions");
+  assert.match(await body(p), /Streamline/);
+  await ask(p, "Predict my taxes");
+  assert.match(await body(p), /Built-in calculations/);
+  assert.deepEqual(requests, []);
+});
+
+const ledger = () => import("../projects/expense-explorer/src/lib/ledger.ts");
+test("row changes, missing coverage, currency and account boundaries", async () => {
+  const { sample, initial, evaluate } = await ledger();
+  const data = structuredClone(sample);
+  data.rows.find(r => r.merchant === "Juniper").amount += 100;
+  assert.equal(evaluate(data, initial, [])[0].delta, 8500);
+  const row = data.rows.find(r => r.merchant === "Juniper");
+  data.rows.push({ ...row, id: "j", currency: "JPY", account: "Travel", amount: 900 });
+  const results = evaluate(data, initial, []);
+  assert.deepEqual(results.map(r => r.now.total).sort((a,b)=>a-b), [900,31100]);
+  assert.equal(results.find(r => r.currency === "JPY").prior.complete, false);
+  assert.equal(results.find(r => r.currency === "JPY").delta, null);
+  data.coverage = [];
+  assert.equal(evaluate(data, initial, [])[0].now.complete, false);
 });
