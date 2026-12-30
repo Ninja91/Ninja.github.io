@@ -63,7 +63,6 @@ function App() {
   const [insights, setInsights] = useState<DemoInsights | Record<string, unknown> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
-  const [hasKeys, setHasKeys] = useState(!!sessionStorage.getItem('TENSORLAKE_API_KEY'));
   const messageCounterRef = useRef(0);
 
   const createMessage = useCallback((role: Message['role'], text: string): Message => ({
@@ -109,9 +108,9 @@ function App() {
       if (config.DATABASE_URL) sessionStorage.setItem('DATABASE_URL', config.DATABASE_URL);
 
       if (config.TENSORLAKE_API_KEY) {
-        setHasKeys(true);
+        void refreshInsights(false);
       }
-    } catch (_error) {
+    } catch {
       // Ignore proxy detection errors; hosted mode still works.
     } finally {
       window.clearTimeout(timeoutId);
@@ -138,13 +137,13 @@ function App() {
   }, []);
 
   useEffect(() => {
-    void checkProxy();
-    if (hasKeys) {
+    if (sessionStorage.getItem('TENSORLAKE_API_KEY')) {
       void refreshInsights(false);
       return;
     }
+    void checkProxy();
     setMessages([createMessage('agent', WELCOME_MESSAGE)]);
-  }, [checkProxy, createMessage, hasKeys, refreshInsights]);
+  }, [checkProxy, createMessage, refreshInsights]);
 
   const handleFileUpload = useCallback(async (filename: string, base64: string, contentType: string) => {
     setIsLoading(true);
@@ -178,7 +177,7 @@ function App() {
       const { request_id } = await runRemoteApp('query_app', { user_query: text });
       const answer = await pollRequest(request_id, 'query_app');
       appendMessage('agent', String(answer));
-    } catch (_error) {
+    } catch {
       appendMessage('agent', "I'm having trouble connecting. Please verify your keys in Settings.");
     } finally {
       setIsLoading(false);
@@ -186,9 +185,8 @@ function App() {
   }, [appendMessage]);
 
   const handleSaveSettings = useCallback(() => {
-    setHasKeys(true);
     setActiveTab('dashboard');
-    void refreshInsights(false);
+    if (sessionStorage.getItem('TENSORLAKE_API_KEY')) void refreshInsights(false);
   }, [refreshInsights]);
 
   const navTabs = useMemo(() => MOBILE_TABS, []);

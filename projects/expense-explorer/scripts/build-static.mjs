@@ -1,4 +1,4 @@
-import { cp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -18,6 +18,7 @@ const run = (command, args) => {
   if (result.status !== 0) throw new Error(command + ' exited with ' + result.status);
 };
 
+const assets = resolve(projectRoot, 'assets');
 const deployHtml = await readFile(deployHtmlPath, 'utf8');
 
 try {
@@ -25,14 +26,16 @@ try {
   await rm(distPath, { recursive: true, force: true });
   run('tsc', ['-b']);
   run('vite', ['build']);
-  // Publish what was just built. This script used to restore the old
-  // index.html here, which left the checked-in deploy frozen in January
-  // while the source moved on.
-  await cp(resolve(distPath, 'index.html'), deployHtmlPath);
-  await rm(resolve(projectRoot, 'assets'), { recursive: true, force: true });
-  await cp(resolve(distPath, 'assets'), resolve(projectRoot, 'assets'), { recursive: true });
+  // Keep the previous hashed bundles usable until the new HTML is in place.
+  await cp(resolve(distPath, 'assets'), assets, { recursive: true, force: false });
   await cp(resolve(distPath, 'vite.svg'), resolve(projectRoot, 'vite.svg'));
+  await cp(resolve(distPath, 'index.html'), deployHtmlPath);
 } catch (error) {
   await writeFile(deployHtmlPath, deployHtml);
   throw error;
+}
+
+const current = await readdir(resolve(distPath, 'assets'));
+for (const name of await readdir(assets)) {
+  if (!current.includes(name) && deployHtml.includes('assets/' + name)) await rm(resolve(assets, name));
 }

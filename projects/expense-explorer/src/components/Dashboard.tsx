@@ -87,14 +87,18 @@ export function Dashboard({ insights }: DashboardProps) {
                         <Badge variant="secondary" className="bg-blue-50 text-blue-600 border-0 font-bold uppercase text-[10px]">Monthly Trend</Badge>
                     </div>
                     <CardTitle className="text-[17px] mb-6">Spending Momentum</CardTitle>
-                    <div className="flex-1 min-h-0 flex items-end justify-center gap-5 px-3" role="img"
-                        aria-label={trendData.map((item) => `${item.month}: $${item.amount}`).join(', ')}>
+                    <ul aria-label="Monthly spending" className="relative flex-1 min-h-0 flex items-end justify-center px-3"
+                        style={{ gap: `min(20px, ${35 / Math.max(1, trendData.length)}%)` }}>
                         {trendData.map((item) => (
-                            <div key={item.month} className="flex-1 max-w-14 bg-[#007aff] rounded-t-md"
-                                title={`${item.month}: $${item.amount}`}
-                                style={{ height: `${Math.max(2, (item.amount / maxTrend) * 100)}%` }} />
+                            <li key={item.month} tabIndex={0} className="group flex-1 max-w-14 bg-[#007aff] rounded-t-md"
+                                aria-label={`${item.month}: $${item.amount}`}
+                                style={{ height: `${Math.max(2, (item.amount / maxTrend) * 100)}%` }}>
+                                <span className="absolute bottom-full inset-x-0 text-center text-sm hidden group-hover:block group-focus:block">
+                                    {item.month}: ${item.amount}
+                                </span>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 </Card>
 
                 <Card className="apple-card p-6 h-[260px] overflow-hidden flex flex-col">

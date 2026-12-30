@@ -12,8 +12,8 @@ const Tabs = ({ value, onValueChange, children, className }: TabsProps) => {
     return (
         <div className={cn("w-full", className)}>
             {React.Children.map(children, child => {
-                if (React.isValidElement(child)) {
-                    return React.cloneElement(child as React.ReactElement<any>, { value, onValueChange })
+                if (React.isValidElement<TabsListProps>(child)) {
+                    return React.cloneElement(child, { value, onValueChange })
                 }
                 return child
             })}
@@ -32,8 +32,8 @@ const TabsList = ({ children, className, value, onValueChange }: TabsListProps) 
     return (
         <div className={cn("inline-flex h-10 items-center justify-center rounded-md bg-slate-100 p-1 text-slate-500", className)}>
             {React.Children.map(children, child => {
-                if (React.isValidElement(child)) {
-                    return React.cloneElement(child as React.ReactElement<any>, { activeValue: value, onValueChange })
+                if (React.isValidElement<TabsTriggerProps>(child)) {
+                    return React.cloneElement(child, { activeValue: value, onValueChange })
                 }
                 return child
             })}
