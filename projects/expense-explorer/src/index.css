@@ -1,70 +1,147 @@
-@import "tailwindcss";
-
-@theme {
-  --color-brand-primary: #000000;
-  --color-brand-accent: #007aff;
+/* Journal. Sound sets the question in ink, Shore carries the controls.
+   A quiet entrance for the illustration, ruled columns for the arithmetic. */
+@font-face { font-family:Sound; src:url(../../../assets/webfonts/sound.woff2); font-display:swap }
+@font-face { font-family:Sound; src:url(../../../assets/webfonts/sound-italic.woff2); font-style:italic; font-display:swap }
+@font-face { font-family:Shore; src:url(../../../assets/webfonts/shore.woff2); font-display:swap }
+* { box-sizing:border-box; min-width:0 }
+body,h1,h2,h3,p { margin:0; font-weight:400 }
+.paper, .paper[data-theme=light] {
+  --paper:#faf6ec; --fg:#292721; --quiet:#6b5e48; --hot:#a2361b; color-scheme:light;
 }
-
-:root {
-  --apple-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Inter", sans-serif;
-  font-family: var(--apple-font);
-  line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: light;
-  background-color: #f5f5f7;
-  color: #1d1d1f;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@media (prefers-color-scheme:dark) {
+  .paper:not([data-theme]) { --paper:#26241f; --fg:#f8efdf; --quiet:#cbbea6; --hot:#ff956c; color-scheme:dark }
+  .paper:not([data-theme]) .sun { display:block }
+  .paper:not([data-theme]) .moon { display:none }
 }
-
-body {
-  margin: 0;
-  background-color: #f5f5f7;
+.paper[data-theme=dark] { --paper:#26241f; --fg:#f8efdf; --quiet:#cbbea6; --hot:#ff956c; color-scheme:dark }
+.sun,.paper[data-theme=dark] .moon { display:none }
+.paper[data-theme=dark] .sun { display:block }
+.paper {
+  --rule:color-mix(in srgb,var(--fg) 24%,transparent);
+  --serif:Sound,Georgia,serif;
+  --mono:ui-monospace,Menlo,monospace;
+  --wash:color-mix(in srgb,var(--hot) 7%,var(--paper));
+  background:var(--paper); color:var(--fg); min-height:100dvh; overflow-wrap:anywhere;
+  font:16px/1.5 Shore,Arial,sans-serif; font-variant-numeric:tabular-nums;
 }
-
-.glass {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+main { width:min(91%,850px); margin:auto; padding:clamp(20px,5vh,64px) 0 56px }
+button, input, textarea, select { font:inherit; color:inherit; background:none; border:0; padding:0; max-width:100% }
+button,a { color:inherit; cursor:pointer; min-height:44px; transition:color .18s; text-underline-offset:4px }
+button:hover,a:hover { color:var(--hot); text-decoration:underline }
+:focus-visible { outline:2px solid var(--hot); outline-offset:3px }
+button:disabled { opacity:.58; cursor:default }
+button svg { vertical-align:middle; width:20px }
+header,.mark,.top,.line,.prompt,.actions,.metrics { display:flex; align-items:center; gap:8px }
+header,.actions,.metrics { flex-wrap:wrap; gap:0 20px; font-size:14px }
+header { padding-bottom:12px; border-bottom:1px solid; gap:0 16px }
+header .note { margin-left:auto }
+.mark { font:24px/1.1 var(--serif); letter-spacing:-.035em }
+.mark svg { width:24px; color:var(--hot) }
+.note,small,time,input::placeholder,textarea::placeholder { color:var(--quiet); opacity:1 }
+small,.note { font:14px/1.5 Shore,Arial,sans-serif }
+small { display:block; font-size:13px }
+.top,.line { justify-content:space-between }
+.top { padding:clamp(28px,5vh,56px) 0 clamp(20px,3vh,36px) }
+h1 { font:clamp(32px,6.1vw,58px)/1.05 var(--serif); letter-spacing:-.038em; text-wrap:balance }
+h2 { font:32px/1.18 var(--serif); letter-spacing:-.03em; margin-bottom:8px }
+h3 { margin:24px 0 8px; font-size:16px }
+i,.accent,em,.prompt button,[role=alert] { color:var(--hot) }
+em { font-style:normal }
+.scene { width:35%; flex-shrink:0; animation:ink .45s ease-out }
+@keyframes ink { from { opacity:0; transform:translateY(3px) } }
+@media (prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important } }
+.copy { font:clamp(21px,3vw,26px)/1.4 var(--serif); letter-spacing:-.01em; max-width:30em; margin-bottom:24px }
+.ticket,.row { display:grid; grid-template-columns:116px 1fr auto; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--rule) }
+.ticket { border-block:1px dashed var(--rule); grid-template-columns:80px 1fr auto; font-size:18px }
+.figure,.metrics button { font:18px/1.4 var(--mono); letter-spacing:-.035em; text-align:right }
+.figure button { display:block; margin-left:auto; color:var(--quiet); font:13px Shore,Arial,sans-serif }
+time { font:13px var(--mono) }
+.actions { margin:6px 0 }
+.exclusions { margin-top:12px; border-bottom:1px dashed var(--rule) }
+.exclusions button { color:var(--hot); text-decoration:underline }
+.line { border-bottom:1px solid var(--rule); padding:12px 0 }
+.highlight { background:var(--wash) }
+.metrics { justify-content:flex-end; align-items:baseline; border-block:1px dashed var(--rule); padding:16px 0; gap:16px 32px; margin-bottom:8px }
+.metrics button { flex:1 1 auto; font-size:21px }
+#receipt { padding:20px 0; scroll-margin-top:16px }
+.composer { padding-top:22px }
+.models { margin:0; gap:0 18px }
+.models .note { margin-right:auto }
+.history { border-bottom:1px dashed var(--rule) }
+.history button { display:block; text-align:left }
+.asked { font-size:clamp(24px,4vw,39px); padding:26px 0 14px; max-width:36em }
+.breakdown { margin:12px 0 16px }
+.result { width:100%; font-size:19px; text-align:left; padding:14px 10px }
+.result[aria-expanded=true],.evidence { background:var(--wash) }
+.result small { font:14px/1.45 Shore,Arial,sans-serif; letter-spacing:normal }
+.evidence { padding:12px }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+header .teller { margin:0; width:auto; order:0 }
+.prompt { border-bottom:1px solid; padding-bottom:4px; font:italic 23px/1.4 var(--serif) }
+.prompt textarea { resize:none; flex:1; field-sizing:content; min-height:1.5em; max-height:8em; font-size:inherit; scroll-margin-block:100px }
+.prompt button { font:16px Shore,Arial,sans-serif; flex-shrink:0 }
+header button:has(svg) { width:44px }
+.prompt svg { width:21px; height:21px }
+.guides { gap:0 16px; font-size:13px }
+.guides small { margin-right:auto }
+[role=alert] { padding-block:12px }
+@media(max-width:620px) {
+  main { width:calc(100% - 36px) }
+  header { gap:0 12px; padding-bottom:6px }
+  .mark { font-size:20px; margin-right:auto; gap:5px }
+  .mark svg { width:20px }
+  header .note { order:5; margin:4px 0; font-size:13px }
+  header .teller { margin-left:auto }
+  header .mark { flex:1 1 43% }
+  h1 { font-size:clamp(26px,7vw,37px) }
+  h1 br { display:none }
+  .scene { width:37%; margin-right:-1% }
+  .top { padding:28px 0 24px; align-items:flex-end }
+  .copy { font-size:20px; margin-bottom:20px }
+  .ticket { grid-template-columns:auto 1fr auto; gap:10px; font-size:16px }
+  .figure { font-size:15px; max-width:40vw }
+  .row { grid-template-columns:1fr auto; gap:4px 8px }
+  .row time { grid-column:1/-1 }
+  time,small { font-size:12px }
+  .actions { gap:0 16px }
+  .composer { padding-top:16px }
+  .models { gap:0 12px }
+  .models .note { width:100%; text-align:left }
+  .result .figure { max-width:48% }
+  .prompt { font-size:19px }
+  .guides small { width:100%; margin-top:8px }
+  .metrics { flex-direction:column; gap:4px }
+  .metrics button { width:100%; font-size:17px }
 }
+dialog { background:var(--paper); color:var(--fg); padding:0 24px 24px; width:min(650px,94vw); border:1px solid var(--rule); max-width:calc(100% - 24px); max-height:calc(100% - 24px); overscroll-behavior:contain }
+dialog::backdrop { background:#19160f70 }
+dialog .line:first-child { position:sticky; top:0; background:var(--paper); z-index:1; margin-bottom:16px }
+dialog h2 { margin:0; font-size:27px }
+dialog p { margin:12px 0 }
+dialog a,summary { display:block; cursor:pointer; color:var(--hot); padding:10px 0; text-decoration:underline; text-underline-offset:4px }
+summary { display:list-item }
+fieldset { padding:0; border:0; margin:16px 0 0 }
+legend { padding:0; font-size:20px }
+label { display:block; font-size:14px; margin:8px 0 }
+label input:not([type=checkbox]),select { display:block; margin-top:4px; padding:8px; width:100%; border:1px solid var(--quiet); font-size:16px; min-height:44px; background:var(--paper); border-radius:2px }
+input[type=checkbox] { accent-color:var(--hot); width:18px; height:18px; vertical-align:middle }
+.fields,.preview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:0 16px; align-items:center }
+.preview { padding:12px 0; border-top:1px dashed var(--rule) }
+.match { grid-column:1/-1; background:var(--wash); padding:8px }
+.primary { color:var(--paper); background:var(--hot); padding:8px 16px; margin:12px 0; border-radius:3px }
+.primary:hover { color:var(--paper) }
+.filter { margin:8px 0 16px; border-bottom:1px solid var(--rule) }
+@media(max-width:620px) { dialog { padding:0 14px 16px } dialog h2 { font-size:23px } }
+pre { background:var(--wash); white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; font:13px/1.5 var(--mono) }
+.prompt button[type=button] { width:auto; font:14px Shore,Arial,sans-serif }
 
-.apple-card {
-  background-color: #ffffff;
-  border-radius: 1.25rem;
-  border: 0.5px solid rgba(0, 0, 0, 0.1);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+@media(max-width:370px) {
+  header { gap:0 7px; font-size:13px }
+  .mark { font-size:17px }
+  .mark svg { width:17px }
+  header button:has(svg) { width:36px }
+  .guides { gap:0 12px }
 }
-
-.apple-border {
-  border: 0.5px solid rgba(0, 0, 0, 0.1);
-}
-
-.fade-up {
-  animation: fadeUp 0.5s ease-out;
-}
-
-@keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Hide scrollbar */
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+.copy button { min-height:0; text-decoration:underline dotted var(--rule); text-underline-offset:4px }
+.copy button:hover { text-decoration-style:solid }
+.copy { text-wrap:pretty }

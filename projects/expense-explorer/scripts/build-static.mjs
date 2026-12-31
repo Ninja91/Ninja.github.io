@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -15,21 +15,27 @@ const run = (command, args) => {
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });
-
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
-  }
+  if (result.status !== 0) throw new Error(command + ' exited with ' + result.status);
 };
 
+const assets = resolve(projectRoot, 'assets');
 const deployHtml = await readFile(deployHtmlPath, 'utf8');
-const sourceHtml = await readFile(sourceHtmlPath, 'utf8');
 
 try {
-  await writeFile(deployHtmlPath, sourceHtml);
+  await writeFile(deployHtmlPath, await readFile(sourceHtmlPath, 'utf8'));
   await rm(distPath, { recursive: true, force: true });
-
   run('tsc', ['-b']);
   run('vite', ['build']);
-} finally {
+  // Keep the previous hashed bundles usable until the new HTML is in place.
+  await cp(resolve(distPath, 'assets'), assets, { recursive: true, force: false });
+  await cp(resolve(distPath, 'vite.svg'), resolve(projectRoot, 'vite.svg'));
+  await cp(resolve(distPath, 'index.html'), deployHtmlPath);
+} catch (error) {
   await writeFile(deployHtmlPath, deployHtml);
+  throw error;
+}
+
+const current = await readdir(resolve(distPath, 'assets'));
+for (const name of await readdir(assets)) {
+  if (!current.includes(name) && deployHtml.includes('assets/' + name)) await rm(resolve(assets, name));
 }
