@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Moon, Sun } from 'lucide-react'
 import { builtin, localBase, parseIntent, prepare, request, type Settings } from './api/client'
 import { QuestionSettings } from './components/Settings'
 import { FileUpload } from './components/FileUpload'
 import { Panel } from './components/Panel'
 import { Dashboard } from './components/Dashboard'
-import { fullRange, initial, sample, empty, kinds, money, type Ledger, type Query, type Row } from './lib/ledger'
+import { evaluate, fullRange, initial, sample, empty, kinds, money, type Ledger, type Query, type Row } from './lib/ledger'
 
 import { channelName, derive, erase, persist, readVault, unseal } from './lib/vault'
 
@@ -26,7 +26,9 @@ function Journal({lock}: {lock:()=>void}) {
   const [saving,setSaving] = useState(false)
   const [storageError,setStorageError] = useState('')
   const channel = useRef<BroadcastChannel | null>(null)
-  const conflict = !!stored && !key && !!personal.rows.length
+  const unlockAttempt = useRef(0)
+  const invalidateUnlock = useCallback(() => { unlockAttempt.current++ },[])
+  const conflict = !!record && !key && !!personal.rows.length
   const locked = !!record && !key && !conflict
   useEffect(() => {
     let active = true
@@ -34,8 +36,8 @@ function Journal({lock}: {lock:()=>void}) {
       if (active) { setUnavailable(true); setRecord(null) }
     })
     if (typeof BroadcastChannel === 'function') channel.current = new BroadcastChannel(channelName)
-    return () => { active = false; channel.current?.close() }
-  },[])
+    return () => { active = false; invalidateUnlock(); channel.current?.close() }
+  },[invalidateUnlock])
   useEffect(() => {
     const bus = channel.current
     if (bus) bus.onmessage = () => {
@@ -95,12 +97,19 @@ function Journal({lock}: {lock:()=>void}) {
     setSettings(next)
     close()
     setError('')
+    if (panel==='Choose a model' && next.provider!==builtin.provider) ask(next)
   }
   const [example, setExample] = useState(true)
   const [panel, setPanel] = useState('')
-  const close = () => { setPanel(''); setStorageError(''); setReview(undefined) }
+  const [provider,setProvider] = useState<Settings['provider']>(builtin.provider)
+  function choose(next = settings.provider, asking = false) {
+    setProvider(next)
+    show(asking ? 'Choose a model' : 'Question settings')
+  }
+  const close = () => { invalidateUnlock(); setPanel(''); setStorageError(''); setReview(undefined) }
   async function storage(passphrase: string) {
     if (saving) return
+    const attempt = ++unlockAttempt.current
     setSaving(true)
     try {
       if (conflict || (panel === 'Erase' && !stored) || (panel === 'Unlock' && !locked) || (panel === 'Save on device' && stored)) {
@@ -113,6 +122,7 @@ function Journal({lock}: {lock:()=>void}) {
         lock()
       } else if (record) {
         const unlocked = await unseal(record,passphrase)
+        if (attempt !== unlockAttempt.current) return
         setKey(unlocked.key)
         if (unlocked.contents.routerKey) setSettings({...builtin,routerKey:unlocked.contents.routerKey,remember:true})
         setPersonal(unlocked.contents.ledger)
@@ -127,6 +137,7 @@ function Journal({lock}: {lock:()=>void}) {
       }
       close()
     } catch {
+      if (attempt !== unlockAttempt.current) return
       setStorageError(locked && panel !== 'Erase' ? 'Check your passphrase. The saved ledger may be damaged or changed. Try again or reload.' :
         'Could not update storage. Check free space or reload if another tab changed the ledger.')
     } finally { setSaving(false) }
@@ -143,11 +154,15 @@ function Journal({lock}: {lock:()=>void}) {
   }
   function switchData(next: Ledger) {
     setExample(next === sample)
+    setHistory([])
     setExcluded([])
     select(next === sample ? initial : fullRange(next))
   }
   const [query, setQuery] = useState<Query>(initial)
   const [excluded, setExcluded] = useState<string[]>([])
+  const answers = useMemo(()=>evaluate(data,query,excluded),[data,query,excluded])
+  const [history,setHistory] = useState<{question:string,query:Query,excluded:string[]}[]>([])
+  const [question,setQuestion] = useState('')
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const dinner = sample.rows.find(r => r.merchant === 'Juniper')!
@@ -156,25 +171,28 @@ function Journal({lock}: {lock:()=>void}) {
     cancel()
     setExcluded(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id])
   }
-  function select(q: Query) {
+  function select(q: Query, asked = '') {
+    setQuestion(asked)
     cancel()
     setError('')
     setDraft('')
     setQuery(q)
   }
   function reset() {
+    setHistory([])
     setExcluded([])
     select(example ? initial : fullRange(data))
   }
   function guide(name: string) {
     if (name === 'All spending') select(fullRange(data))
     else if (name === 'Transactions') select({...query, op:'transactions',prior:undefined})
+    else if (name === 'Quarterly example') select({...fullRange(data),merchant:'Cedar Kitchen',groupBy:'quarter'},'What do I spend at Cedar Kitchen per quarter?')
     else if (name === 'Dining') select(initial)
     else if (name === 'Recurring') select({ ...fullRange(data), op: 'recurring' })
     else select({ op: 'transactions', from: initial.from, to: initial.to, category: name })
   }
-  const guides = !example ? ['All spending','Transactions','Recurring'] : ['Dining', 'Groceries', 'Travel', 'Subscriptions', 'Recurring']
-  async function send(plan: ReturnType<typeof prepare>) {
+  const guides = !example ? ['All spending','Transactions','Recurring'] : ['Dining', 'Groceries', 'Travel', 'Subscriptions', 'Recurring', 'Quarterly example']
+  async function send(plan: ReturnType<typeof prepare>, providerSettings = settings) {
     if (active.current) return
     const controller = new AbortController()
     active.current = controller
@@ -182,9 +200,11 @@ function Journal({lock}: {lock:()=>void}) {
     setPreview(undefined)
     setPending(true)
     try {
-      const raw = await request(plan,settings,signal)
+      const raw = await request(plan,providerSettings,signal)
       signal.throwIfAborted()
-      select(parseIntent(raw,query,data))
+      const answer = parseIntent(raw,query,data)
+      setHistory(previous => [...previous.slice(-19),{question:draft,query:answer,excluded}])
+      select(answer,draft)
     } catch (e) {
       if (controller.signal.aborted) return
       setError(signal.aborted ? 'Request timed out. Check your provider before resending.' :
@@ -193,24 +213,25 @@ function Journal({lock}: {lock:()=>void}) {
       if (active.current === controller) cancel()
     }
   }
-  function ask() {
+  function ask(using = settings) {
     setError('')
-    if (settings.provider !== builtin.provider) {
+    if (using.provider !== builtin.provider) {
       try {
-        const plan = prepare(settings,draft,query,data)
-        if (settings.provider === 'OpenRouter') setPreview(plan)
-        else void send(plan)
+        const plan = prepare(using,draft,query,data)
+        if (using.provider === 'OpenRouter') setPreview(plan)
+        else void send(plan,using)
       } catch (e) { setError((e as Error).message) }
       return
     }
     const text = draft.trim().toLowerCase().replace(/\?$/, '')
     const match = guides.find(g => g.toLowerCase() === text || 'what about ' + g.toLowerCase() === text)
     if (match) guide(match)
-    else if (offer && (!text || text === 'what if i skip that dinner')) {
+    else if (offer && text === 'what if i skip that dinner') {
       toggle(dinner.id)
       setDraft('')
       setError('')
-    } else setError('Built-in calculations support the questions below. Choose one to explore.')
+    } else if (text) choose('Local',true)
+    else setError('Type a question or try a suggested analysis.')
   }
   return <div className="paper" data-theme={dark === undefined ? undefined : dark ? 'dark' : 'light'}>
     <main>
@@ -220,8 +241,16 @@ function Journal({lock}: {lock:()=>void}) {
         {!!personal.rows.length && <button onClick={() => switchData(example ? personal : sample)}>{example ? 'My ledger' : 'Sample data'}</button>}
         {locked ? <button className="accent" onClick={() => show('Unlock')}>Unlock</button> :
         <button className="accent" disabled={record === undefined} onClick={() => show('Import CSV')}>{example && !personal.rows.length ? 'Use my data' : 'Import CSV'}</button>}
+        <button className="note teller" onClick={() => show('Teller.io')}>Teller.io status</button>
         <button aria-label="Switch theme" onClick={() => setDark(!(dark ?? matchMedia('(prefers-color-scheme: dark)').matches))}><Moon className="moon"/><Sun className="sun"/></button>
       </header>
+      {panel === 'Teller.io' && <Panel title={panel} close={close}>
+        <h3>Bank and credit card accounts</h3>
+        <p>Direct access is unavailable. This app can’t yet use Teller to bring in your account details and transactions without statement files.</p>
+        <p>We haven’t verified that this browser can securely connect to Teller and read those accounts directly. A key alone doesn’t establish that connection.</p>
+        <p className="note">Keep bank credentials and private certificates out of this page. The OpenRouter key is only for interpreting questions.</p>
+        {!locked && <button className="primary" onClick={() => show('Import CSV')}>Import a bank CSV</button>}
+      </Panel>}
       {unavailable && <p role="status">Storage unavailable or damaged. Use temporary mode or check browser settings and reload.</p>}
       {damaged && <p role="status">The saved ledger is damaged. It will stay untouched unless you erase it.</p>}
       {conflict && <p role="status">Another tab saved a ledger. Your temporary rows are still here. Keep working in this tab or discard them to access the saved ledger.</p>}
@@ -237,7 +266,7 @@ function Journal({lock}: {lock:()=>void}) {
       </Panel>}
       {['Save on device','Unlock','Erase'].includes(panel) && <Panel title={panel} close={close}>
         <form autoComplete="off" onSubmit={e => { e.preventDefault(); void storage(String(new FormData(e.currentTarget).get('pass') ?? '')) }}>
-          {panel === 'Erase' ? <p>Permanently delete this saved ledger and its saved key in this browser? Other sites and projects are untouched.</p> : <>
+          {panel === 'Erase' ? <p>Permanently delete this saved ledger and its saved key in this browser? {personal.rows.length ? 'This also clears the open ledger from this tab. ' : ''}Other sites and projects are untouched.</p> : <>
             <p>Encrypted on this device. The ledger locks after five minutes of inactivity. Anyone with access while unlocked can read it.</p>
             <p>Clearing site data or browser eviction can erase it. A forgotten passphrase cannot be recovered. Keep your original files.</p>
             <p>Other scripts on this site share storage. For sensitive data use a separate, trusted origin.</p>
@@ -249,6 +278,41 @@ function Journal({lock}: {lock:()=>void}) {
         </form>
       </Panel>}
       {panel === 'Import CSV' && <Panel title={panel} close={close}><FileUpload data={personal} save={save}/></Panel>}
+      <section className="composer" aria-label="Ask about your spending">
+        <form className="prompt" onSubmit={e => { e.preventDefault(); ask() }}>
+          <textarea rows={1} aria-label="Ask a question" maxLength={1000} readOnly={pending} autoComplete="off" value={draft}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => {
+              if (e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                if (!pending) ask()
+              }
+            }}
+            placeholder={question ? 'Ask a follow-up…' : 'Ask about your spending…'}/>
+          {pending ? <button type="button" onClick={cancel}>Cancel request</button> :
+            <button aria-label="Ask" title="Ask">Ask <ArrowUpRight /></button>}
+        </form>
+        <div className="actions models">
+          <button className="note" onClick={() => choose()}>{settings.provider} · Settings</button>
+          {settings.provider === builtin.provider ? <>
+            <button className="accent" onClick={() => choose('OpenRouter')}>OpenRouter BYOK</button>
+            <button className="accent" onClick={() => choose('Local')}>Local model</button>
+          </> : <small>{settings.provider === 'Local' ?
+            localBase(settings.address) + '/chat/completions · ' + settings.localModel : 'OpenRouter · ' + settings.cloudModel}</small>}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {pending && <p role="status">Analyzing your question…</p>}
+        {!!history.length && <details className="history">
+          <summary>Recent questions · {history.length}</summary>
+          <small>Recalculate with the current ledger. Questions stay in this tab.</small>
+          {history.map((item,index) => <button key={index} onClick={e=>{
+            setExcluded(item.excluded)
+            select(item.query,item.question)
+            e.currentTarget.closest('details')!.open=false
+          }}>{item.question}</button>)}
+          <button className="accent" onClick={reset}>Clear conversation</button>
+        </details>}
+      </section>
       {!example && <details className="filter"><summary>Filter transactions</summary>
         <form onSubmit={e => {
           e.preventDefault()
@@ -256,6 +320,10 @@ function Journal({lock}: {lock:()=>void}) {
           const get = (s:string) => String(fields.get(s) || '').trim()
           const from = get('from'), to = get('to')
           const prior = get('start') && get('end') ? {from:get('start'),to:get('end')} : undefined
+          if (prior && from <= prior.to && prior.from <= to) {
+            setError('Choose comparison dates that do not overlap.')
+            return
+          }
           if (from > to || !!get('start') !== !!get('end') || (prior && prior.from > prior.to)) {
             setError('Check the date order and complete both comparison dates.')
             return
@@ -275,8 +343,12 @@ function Journal({lock}: {lock:()=>void}) {
           <button className="primary">Apply filters</button>
         </form>
       </details>}
-      <Dashboard data={data} query={query} example={example} excluded={excluded} toggle={toggle} reset={reset}
-        review={example ? undefined : row => { setReview(row); show('Review transaction') }} key={JSON.stringify(query)} />
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {question && <>Answer for {question} </>}{query.from} through {query.to}. {query.category} {query.merchant}
+        {answers.map(r=><span key={r.currency}>{r.currency} {r.now.total===null?'No data':money(r.now.total,r.currency)}</span>)}
+      </div>
+      <Dashboard answers={answers} question={question} data={data} query={query} example={example} excluded={excluded} toggle={toggle} reset={reset}
+        review={example ? undefined : row => { setReview(row); show('Review transaction') }} key={JSON.stringify([question,query])} />
       {review && <Panel title={panel} close={close}>
         <p>{review.date} · {review.merchant} · {money(review.amount,review.currency)}</p>
         <form onSubmit={async e => {
@@ -285,7 +357,7 @@ function Journal({lock}: {lock:()=>void}) {
           if (!kind || saving) return
           setSaving(true)
           try {
-            await save({...personal, rows:personal.rows.map(r => r.id === review.id ? {...r,kind} : r)},true)
+            await save({...personal, rows:personal.rows.map(r => r.id === review.id ? {...r,kind,reviewed:true} : r)},true)
           } catch { setStorageError('Could not save the classification. Check storage or reload.') }
           finally { setSaving(false) }
         }}>
@@ -296,8 +368,9 @@ function Journal({lock}: {lock:()=>void}) {
           <button className="primary" disabled={saving}>Update classification</button>
         </form>
       </Panel>}
-      {panel === 'Question settings' && <Panel title={panel} close={close}>
-        <QuestionSettings settings={settings} apply={configure} unlocked={!!key}/>
+      {(panel === 'Question settings' || panel === 'Choose a model') && <Panel title={panel} close={close}>
+        {panel==='Choose a model' && <p>Use a local model or bring an OpenRouter key for custom analysis. Your draft stays here if you cancel.</p>}
+        <QuestionSettings settings={{...settings,provider}} asking={panel==='Choose a model'} apply={configure} unlocked={!!key}/>
       </Panel>}
       {preview && <Panel title="Review question" close={cancel}>
         <p>OpenRouter and the downstream provider for {settings.cloudModel} will receive this content. Charges and their data policies may apply.</p>
@@ -305,22 +378,10 @@ function Journal({lock}: {lock:()=>void}) {
         <pre>{preview.body}</pre>
         <button className="primary" onClick={() => send(preview)}>Send once</button>
       </Panel>}
-      <footer>
-        <form className="prompt" onSubmit={e => { e.preventDefault(); ask() }}>
-          <input aria-label="Ask a question" maxLength={1000} readOnly={pending} autoComplete="off" value={draft} onChange={e => setDraft(e.target.value)}
-            placeholder={offer && settings.provider === builtin.provider ? 'What if I skip that dinner?' : 'Ask about this spending…'}/>
-          {pending ? <button type="button" onClick={cancel}>Cancel request</button> :
-            <button aria-label="Ask"><ArrowUpRight /></button>}
-        </form>
-        {error && <p role="alert">{error}</p>}
-        <div className="actions guides">
-          <button className="note" aria-label="Question settings" onClick={() => show('Question settings')}>{settings.provider} · Settings</button>
-          {guides.map(g => <button key={g} onClick={() => guide(g)}>{g}</button>)}
-        </div>
-        {settings.provider !== builtin.provider && <small>{settings.provider === 'Local' ?
-          localBase(settings.address) + '/chat/completions · ' + settings.localModel : 'OpenRouter · ' + settings.cloudModel} · Shortcuts use built-in calculations.</small>}
-        {pending && <p role="status">Waiting for a model interpretation…</p>}
-      </footer>
+      <div className="actions guides">
+        <small>Try a calculation</small>
+        {guides.map(g => <button key={g} onClick={() => guide(g)}>{g}</button>)}
+      </div>
     </main>
   </div>
 }

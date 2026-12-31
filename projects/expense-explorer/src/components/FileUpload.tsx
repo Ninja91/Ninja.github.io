@@ -59,8 +59,8 @@ export function FileUpload({data, save}: {data: Ledger, save:(next:Ledger) => Pr
     }
   }
   const exact = [...matched.values()].flatMap(ids => ids.length === 1 ? ids : [])
-  const ready = preview && !preview.replay && (preview.rows.length || preview.duplicates)
-    && (!preview.correcting || (!preview.rejected.length && preview.rows.length))
+  const ready = preview && !preview.replay && preview.valid
+    && (!preview.correcting || !preview.rejected.length)
     && preview.conflicts.every(c => choices[c.row.id]?.action)
   async function confirm() {
     if (!preview || !ready || busy) return
@@ -69,6 +69,9 @@ export function FileUpload({data, save}: {data: Ledger, save:(next:Ledger) => Pr
     catch (e) { setStatus((e as Error).message); setBusy(false) }
   }
   return <>
+    <h3>Bank and credit card accounts</h3>
+    <p className="note">Teller.io access is unavailable. This app can’t yet retrieve account details or transactions directly. No bank key is collected.</p>
+    <h3>Import a file instead</h3>
     <p>Choose a bank export or try the fictional file. Sample and imported ledgers stay separate.</p>
     <a download="sample.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(sampleCSV)}>Download sample CSV</a>
     <label>Bank CSV<input type="file" accept=".csv,text/csv" disabled={busy}
@@ -107,7 +110,7 @@ export function FileUpload({data, save}: {data: Ledger, save:(next:Ledger) => Pr
           change({correct:true,from:dates?.from ?? '',to:dates?.to ?? ''})
         }}>Correct this import</button>
       </> : <>
-        {preview.correcting && <p>Replace the {preview.replaced} rows and statement dates from this file. Check the mapping, classifications and any overlaps again. Resolve all rejected rows first.</p>}
+        {preview.correcting && <p>Replace the {preview.replaced} rows and statement dates from this file. Check the mapping, classifications and any overlaps again. Resolve all rejected rows first. Overlapping statements that relied on this file may need their dates confirmed again.</p>}
         <h3>{preview.rows.length - preview.conflicts.length} accepted · {preview.rejected.length} rejected · {preview.duplicates} duplicates · {preview.conflicts.length} to resolve</h3>
         {!!preview.zeroRows && <p>{preview.zeroRows} zero-value rows ignored.</p>}
         {!!exact.length && <div className="actions">

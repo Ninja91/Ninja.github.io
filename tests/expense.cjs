@@ -200,7 +200,7 @@ test("locked reload, wrong passphrase, failed writes and stale deletes preserve 
 });
 
 async function configure(p,provider,remember = false) {
-  await click(p,"Question settings");
+  await click(p,/· Settings$/);
   await p.getByRole("combobox", {name:"Provider", exact:true}).selectOption({label:provider});
   await p.getByLabel("Model ID").fill("fiction/model");
   if (provider === "OpenRouter") {
@@ -219,7 +219,7 @@ test("OpenRouter sends the reviewed body once, never the ledger or key to loopba
   await p.reload();
   await unlock(p);
   await button(p,"Lock").waitFor();
-  await click(p,"Question settings");
+  await click(p,/· Settings$/);
   await p.getByRole("combobox", {name:"Provider", exact:true}).selectOption({label:"OpenRouter"});
   assert.equal(await p.getByLabel("OpenRouter key").inputValue(),"synthetic-key");
   await p.getByLabel("Model ID").fill("fiction/model");
@@ -371,7 +371,7 @@ test("themes, touch, keyboard, reduced motion and production assets at phone and
     }
   }
   await p.setViewportSize({width:320,height:430});
-  await p.getByLabel("Ask a question").focus();
+  await p.getByLabel("Ask a question").fill("What if I skip that dinner?");
   await p.keyboard.press("Enter");
   assert.match(await body(p),/−\$12\.00/);
   await p.evaluate(()=>document.fonts.ready);
@@ -560,4 +560,188 @@ test("a damaged envelope can be explicitly erased without touching other storage
   await button(p,"Use my data").waitFor();
   assert.equal(await p.evaluate(()=>localStorage.getItem("unrelated")),"keep");
   assert.doesNotMatch(await stored(p),/invalid/);
+});
+
+test("quarterly restaurant estimates combine accounts and preserve the underlying receipt",async()=>{
+  const {sample,initial,evaluate}=await ledger();
+  const {parseIntent}=await import("../projects/expense-explorer/src/api/client.ts");
+  const plan={op:"total",scope:"all",merchant:"Cedar",groupBy:"quarter"};
+  const q=parseIntent(plan,initial,sample);
+  const [q1]=evaluate(sample,q,[])[0].now.buckets;
+  assert.equal(q1.label,"Q1 2026");
+  assert.equal(q1.total,9850);
+  assert.equal(q1.estimate,14775);
+  assert.equal(q1.months,2);
+  assert.deepEqual(q1.rows.map(r=>r.id),["0","6"]);
+  assert.equal(evaluate(sample,q,["6"])[0].now.buckets[0].estimate,7650);
+  assert.equal(evaluate({...sample,coverage:[]},q,[])[0].now.buckets[0].estimate,undefined);
+  const from="2025-10-01",to="2026-09-30";
+  const add=(id,date,amount,account="Second",currency="USD",kind="Purchase")=>
+    ({...sample.rows[0],id,date,amount,account,currency,kind});
+  const data={...sample,rows:[...sample.rows,add("a","2025-12-31",501),add("b","2026-01-01",900),
+    add("c","2026-03-31",-300,"Second","USD","Refund"),add("d","2026-04-01",885),
+    add("e","2026-04-02",500,"Second","EUR"),add("f","2026-04-03",101,"Second","USD","Pending")],
+    coverage:[["Sample","USD"],["Second","USD"],["Second","EUR"]].map(([account,currency])=>({from,to,account,currency}))};
+  const results=evaluate(data,parseIntent(plan,initial,data),[]);
+  assert.deepEqual(results.map(r=>r.now.buckets.map(b=>b.total)),[[501,10450,885,0],[0,0,500,0]]);
+  assert.ok(results.every(r=>r.now.buckets.every(b=>b.estimate===undefined)));
+  assert.equal(evaluate({...data,coverage:[]},{...q,from,to},[])[0].now.buckets.at(-1).total,null);
+});
+
+test("custom analyses validate grouping, ranked averages and inherited follow-ups",async()=>{
+  const {sample,initial,evaluate}=await ledger();
+  const {parseIntent,prepare,builtin}=await import("../projects/expense-explorer/src/api/client.ts");
+  const q=parseIntent({op:"total",scope:"all",category:"Dining",groupBy:"merchant",metric:"average",order:"desc",limit:2},initial,sample);
+  const b=evaluate(sample,q,[])[0].now.buckets;
+  assert.deepEqual(b.map(g=>[g.label,g.value]),[["Juniper",9600],["Olive & Rye",6650]]);
+  const follow=parseIntent({op:"total",scope:"current",from:"2026-02-01",to:"2026-02-28"},q,sample);
+  assert.equal(follow.category,"Dining");
+  assert.equal(follow.groupBy,"merchant");
+  const plan=prepare({...builtin,provider:"Local",localModel:"demo"},"And in February?",q,sample);
+  assert.match(plan.body,/quarter/);
+  assert.doesNotMatch(plan.body,/Cedar Kitchen|Dining|Juniper|Sample/);
+  for(const extra of [{groupBy:"code"},{limit:-1},{limit:1.5},{order:"url"},{metric:"fake"},{formula:"window.open()"},{amount:42}])
+    assert.throws(()=>parseIntent({...q,scope:"all",...extra},initial,sample));
+  const march=evaluate(sample,{...initial,op:"recurring",category:undefined,prior:undefined},[])[0].now;
+  assert.equal(march.total,1299);
+});
+
+test("a typed question leads to BYOK or local setup, then a verifiable answer without losing the draft",async t=>{
+  const {page:p,requests}=await open(t);
+  const question="Combine my food spending at Cedar Kitchen and give me quarterly estimates.";
+  assert.ok(await button(p,"OpenRouter BYOK").isVisible());
+  assert.ok(await button(p,"Local model").isVisible());
+  await click(p,"Use my data");
+  assert.match(await p.locator("dialog").innerText(),/Teller/);
+  assert.equal(await p.getByLabel(/Teller key/).count(),0);
+  await click(p,"Cancel");
+  await p.getByLabel("Ask a question").pressSequentially(question);
+  await p.keyboard.press("Enter");
+  await p.getByRole("dialog").waitFor();
+  assert.match(await p.locator("dialog").innerText(),/model/i);
+  await click(p,"Cancel");
+  assert.equal(await p.getByLabel("Ask a question").inputValue(),question);
+  await click(p,"Local model");
+  await p.getByLabel("Model ID").fill("fiction/model");
+  await click(p,"Apply settings");
+  assert.equal(await p.getByLabel("Ask a question").inputValue(),question);
+  const calls=[];
+  await p.route("http://127.0.0.1:1234/**",r=>{
+    calls.push(r.request().postDataJSON());
+    return reply(r,{op:"total",scope:"all",merchant:"Cedar Kitchen",groupBy:"quarter"});
+  });
+  await click(p,"Ask");
+  await p.getByText(/Q1 2026/).first().waitFor();
+  assert.equal(calls[0].messages.at(-1).content,question);
+  assert.match(await body(p),/\$147\.75/);
+  assert.match(await body(p),/\$98\.50/);
+  await click(p,/Q1 2026/);
+  assert.match(await body(p),/\$47\.50/);
+  await click(p,"Exclude Cedar Kitchen on 2026-03-02");
+  assert.match(await body(p),/\$76\.50/);
+  await click(p,"Undo");
+  assert.match(await body(p),/\$147\.75/);
+  assert.equal(calls.length,1);
+  assert.deepEqual(requests,[]);
+});
+
+test("a correction cannot certify another file's missing overlapping transaction",async()=>{
+  const {previewImport,defaults,accept}=await import("../projects/expense-explorer/src/lib/import.ts");
+  const {empty,evaluate}=await ledger();
+  const csv="Date,Description,Amount,ID\n03/04/2026,Ramen,-15,7";
+  const m={...defaults,order:"MDY"};
+  const first=accept(empty,previewImport(csv,m,empty,"a"),{});
+  const march={...m,from:"2026-03-01",to:"2026-03-31"};
+  const both=accept(first,previewImport(csv+"\n",march,first,"b"),{});
+  const corrected=accept(both,previewImport(csv,{...m,order:"DMY",correct:true},both,"a"),{});
+  const q={op:"total",from:march.from,to:march.to};
+  assert.equal(evaluate(corrected,q,[])[0].now.total,null);
+  const duplicate=previewImport(csv+"\n",{...march,correct:true},both,"b");
+  assert.equal(accept(both,duplicate,{}).rows.length,1);
+});
+
+test("correcting a mapped status reclassifies automatic purchases",async()=>{
+  const {previewImport,defaults,accept}=await import("../projects/expense-explorer/src/lib/import.ts");
+  const {empty}=await ledger();
+  const text="Date,Description,Amount,Status\n2026-05-01,Cafe,-5,Pending";
+  const first=accept(empty,previewImport(text,{...defaults,map:{status:-1}},empty,"one"),{});
+  assert.equal(first.rows[0].kind,"Purchase");
+  const next=accept(first,previewImport(text,{...defaults,correct:true},first,"one"),{});
+  assert.equal(next.rows[0].kind,"Pending");
+});
+test("a zero-only statement can establish an empty quarter and overlapping comparisons are rejected",async t=>{
+  const {page:p}=await open(t);
+  await upload(p,csv("Date,Description,Amount\n2026-01-02,Cafe,-3"));
+  await click(p,"Confirm import");
+  await upload(p,csv("Date,Description,Amount\n2026-04-03,Waiver,0"),"Import CSV");
+  await p.getByLabel("Statement from").fill("2026-04-01");
+  await p.getByLabel("Statement to").fill("2026-06-30");
+  assert.ok(await button(p,"Confirm import").isEnabled());
+  await click(p,"Confirm import");
+  await p.getByText("Filter transactions").click();
+  await p.getByLabel("Compare from").fill("2026-04-01");
+  await p.getByLabel("Compare through").fill("2026-04-30");
+  await click(p,"Apply filters");
+  assert.match(await body(p),/overlap/);
+});
+test("cancel during unlock keeps the ledger locked",async t=>{
+  const {page:p}=await open(t);
+  await saved(p);
+  await click(p,"Lock");
+  await p.evaluate(()=>{
+    const decrypt=crypto.subtle.decrypt.bind(crypto.subtle);
+    crypto.subtle.decrypt=async (...args)=>{
+      const reply=await decrypt(...args);
+      await new Promise(ready=>{window.releaseUnlock=ready});
+      return reply;
+    };
+  });
+  await unlock(p);
+  await p.waitForFunction(()=>window.releaseUnlock);
+  await p.keyboard.press("Escape");
+  await p.evaluate(()=>window.releaseUnlock());
+  await p.evaluate(()=>new Promise(resolve=>{
+    const r=indexedDB.open("expense-journal");r.onsuccess=()=>{r.result.close();requestAnimationFrame(()=>requestAnimationFrame(resolve))};
+  }));
+  assert.equal(await button(p,"Lock").count(),0);
+  assert.ok(await button(p,"Unlock").isVisible());
+});
+
+test("custom questions can start directly with an OpenRouter preview, without an accidental send",async t=>{
+  const {page:p,requests}=await open(t);
+  const question="Rank my three largest categories by total this quarter.";
+  await ask(p,question);
+  await p.getByRole("combobox",{name:"Provider",exact:true}).selectOption("OpenRouter");
+  await p.getByLabel("Model ID").fill("fiction/model");
+  await p.getByLabel("OpenRouter key").fill("fake-key");
+  await click(p,"Review question");
+  const request=JSON.parse(await p.locator("dialog pre").innerText());
+  assert.equal(request.messages.at(-1).content,question);
+  assert.doesNotMatch(JSON.stringify(request),/fake-key|Cedar Kitchen|Juniper/);
+  await click(p,"Cancel");
+  assert.equal(await p.getByLabel("Ask a question").inputValue(),question);
+  assert.deepEqual(requests,[]);
+});
+
+test("Teller status never asks for a bank key and local model discovery is explicit",async t=>{
+  const {page:p,requests}=await open(t);
+  await click(p,/Teller.io/);
+  assert.match(await p.getByRole("dialog").innerText(),/unavailable/);
+  assert.match(await p.getByRole("dialog").innerText(),/bank and credit card accounts/i);
+  assert.match(await p.getByRole("dialog").innerText(),/transactions/i);
+  assert.equal(await p.locator("dialog input").count(),0);
+  await click(p,"Import a bank CSV");
+  assert.ok(await p.getByLabel("Bank CSV").isVisible());
+  await click(p,"Cancel");
+  await click(p,"Local model");
+  let calls=0;
+  await p.route("http://127.0.0.1:1234/v1/models",r=>{
+    calls++;
+    return r.fulfill({json:{data:[{id:"fiction/local"}]}});
+  });
+  await click(p,"Test connection");
+  await p.getByText(/Model list reached/).waitFor();
+  assert.equal(await p.locator("#local-models option").getAttribute("value"),"fiction/local");
+  assert.equal(calls,1);
+  assert.deepEqual(requests,[]);
 });

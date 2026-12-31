@@ -1,6 +1,6 @@
 # Expense Explorer
 
-A browser-only spending journal. Open the sample, view both months, exclude the Juniper dinner and undo. All sample transactions are fictional. Choose **Use my data** to download the same rows as CSV or preview a statement.
+Ask questions about spending with a local model or your own OpenRouter key. The browser calculates every amount. Start with the sample, view both months, exclude the Juniper dinner and undo. All sample transactions are fictional. Choose **Use my data** to download the same rows as CSV or preview a statement.
 
 ## Imports
 
@@ -14,16 +14,22 @@ To change a classification, open **View transactions** and choose **Review** on 
 
 ## Bank access
 
-No live Teller control is included. The [authentication](https://www.teller.io/docs/api/authentication/), [environments](https://www.teller.io/docs/guides/environments/) and [Connect](https://www.teller.io/docs/guides/connect/) pages were unreachable during verification. Direct production enrollment, client certificate handling, CORS and read-only transaction retrieval remain unverified. Neither sandbox nor live accounts were connected. No proxy, helper or bank credentials are used.
+The intended Teller flow retrieves bank and credit card account information and transactions directly, without requiring a statement upload. **Teller.io status** reports that this is unavailable. The app collects no Teller key. CSV import is an optional fallback. The [authentication](https://www.teller.io/docs/api/authentication/), [environments](https://www.teller.io/docs/guides/environments/) and [Connect](https://www.teller.io/docs/guides/connect/) pages were unreachable during verification. Credential-free preflight checks for the account list and a fictional transaction path could not reach the API host. This does not establish that Teller rejects browser clients. Direct production enrollment, certificate handling, CORS and read-only retrieval must all be verified before enabling a connection. Neither sandbox nor live accounts were connected. No proxy, helper or bank credentials are used.
 
 ## Questions and disclosure
 
-**Built-in calculations** are local shortcuts. Use the visible prompts, enter a shortcut name, or try “What about groceries?” in the sample. The initial arrow also runs “What if I skip that dinner?” without sending anything. Use filters on your own ledger to set inclusive dates, a comparison, account, category and merchant. Merchant searches match any description containing the search text, ignoring case. Check the included names in the receipt. Exclusions only affect the view. Undo or reset to restore rows.
+Type a question first or choose **OpenRouter BYOK** or **Local model** under the question box. Enter submits and Shift+Enter adds a line. Without a provider, a custom question opens model selection and keeps the draft. Local sends only when you ask. OpenRouter always shows a preview before sending.
 
-Open **Settings** under the question field. A model interprets your question as a read-only operation. The browser validates the operation, performs the calculation, and renders the scope and receipt. Check the scope, since models can misunderstand a question. Recurring candidates are estimates. Imported descriptions are rendered as text. Neither raw responses nor model-calculated amounts are displayed.
+Try “Combine my spending at Cedar Kitchen and give me quarterly estimates.” Then try “Break that down by month instead.” **Quarterly example** demonstrates this calculation without a model. February’s $51 and March’s $47.50 add to $98.50. At that monthly rate a full quarter would be $147.75. Expand Q1 to inspect the math or exclude an individual transaction.
 
-- **Local** accepts HTTP or HTTPS on localhost, 127.0.0.1 or [::1], with an optional port and /v1. Enter the running server's model ID. Test connection requests /v1/models. Questions POST to /v1/chat/completions with no authentication. Configure the server to permit only a trusted app origin. Browser CORS, local network permissions or mixed-content rules can block requests. Leave browser protections enabled and use built-in mode if unavailable. Check your model server's logging and forwarding policy.
-- **OpenRouter** requires your model ID and key. Review each request before sending. The JSON preview contains the question, date context, model and interpretation instructions. Anything you type may go to OpenRouter and a downstream model provider and may incur costs. The key goes in the authorization header to OpenRouter only. There is no automatic retry or provider fallback. Cancelling after a request has left the browser cannot recall it or reverse a charge.
+The model can combine merchant, account, currency, category and date filters with totals, comparisons, transactions, recurring charges or grouped analyses. Group by day, weekday, month, quarter, year, merchant, account or category. Ask for totals, averages per transaction, counts, extremes or ranked groups. An amount is net of posted refunds. A partial quarter is projected at a constant monthly rate only when the selected dates cover one or two complete months with verified statements across all selected accounts for that currency. Gaps remain unknown. Estimates never enter actual totals. No receipt itemization is available, so restaurant spending includes the entire charge.
+
+Check the interpreted scope. Follow-ups can inherit active filters and grouping without sending prior messages or filter values. The most recent 20 model questions can be reopened in this tab. Reset, switching ledgers and locking clear this history. The model can only request validated read-only operations. It cannot execute code, alter data or invent financial figures. Unsupported analyses may need a more specific question.
+
+**Built-in calculations** work offline after the app loads. Use the shortcuts, enter a shortcut name, or try “What about groceries?” or “What if I skip that dinner?” on the opening sample.
+
+- **Local** accepts HTTP or HTTPS on localhost, 127.0.0.1 or [::1], with an optional port and /v1. Enter the running server’s model ID or use Test connection to populate suggestions from /v1/models. For reasoning models, use a low reasoning setting so the JSON answer fits the 512-token response limit. Questions POST to /v1/chat/completions with no authentication. Configure the server to permit only a trusted app origin. Browser CORS, local network permissions or mixed-content rules can block requests. Leave browser protections enabled and use built-in mode if unavailable. Check your model server's logging and forwarding policy.
+- **OpenRouter** requires your model ID and key. Review each request before sending. The JSON preview contains the question, dates, active filter types, grouping, metric, model and interpretation instructions. Anything you type may go to OpenRouter and a downstream model provider and may incur costs. The key goes in the authorization header to OpenRouter only. There is no automatic retry or provider fallback. Cancelling after a request has left the browser cannot recall it or reverse a charge.
 
 ## Device privacy
 

@@ -100,7 +100,20 @@ export function previewImport(text: string, m: Mapping, data: Ledger, hash: stri
   const rejected: string[] = []
   const rows: Row[] = []
   const conflicts: { row: Row, candidates: Row[] }[] = []
-  const old = data.rows.filter(r => r.account === account && r.file !== file)
+  const dependencies = new Set<string>()
+  const index = new Map<string,Row[]>()
+  const keys = (r:Row) => [
+    JSON.stringify([r.currency,r.merchant.toLowerCase()]),
+    ...(r.bankId ? [JSON.stringify(['id',r.source,r.bankId])] : [])
+  ]
+  function add(row: Row) {
+    for (const key of keys(row)) {
+      const matches = index.get(key) ?? []
+      matches.push(row)
+      index.set(key,matches)
+    }
+  }
+  for (const r of data.rows) if (r.account === account && r.file !== file) add(r)
   let duplicates = 0
   let zeroRows = 0
   if (!replay) lines.forEach((cells, i) => {
@@ -125,44 +138,62 @@ export function previewImport(text: string, m: Mapping, data: Ledger, hash: stri
       const row: Row = { id: hash + ':' + (i+2) + ':' + account, merchant, date, amount, currency, account, file,
         category: get('category') || 'Uncategorized', source, bankId, kind: classify(get('status'),get('type'),amount) }
       const prior = replaced.get(row.id)
-      if (prior && prior.merchant === merchant && prior.amount === amount && prior.currency === currency) row.kind = prior.kind
+      if (prior?.reviewed && prior.merchant === merchant && prior.amount === amount && prior.currency === currency) {
+        row.kind = prior.kind
+        row.reviewed = true
+      }
       const candidates: Row[] = []
-      for (const other of [...old,...rows]) {
+      for (const other of new Set(keys(row).flatMap(k => index.get(k) ?? []))) {
         const sameId = bankId && other.source === source && other.bankId === bankId
         const sameDetail = other.currency === currency && other.merchant.toLowerCase() === merchant.toLowerCase()
         const exact = sameDetail && date === other.date && amount === other.amount
-        if (sameId && exact && other.kind === row.kind && other.category === row.category) { duplicates++; return }
+        if (sameId && exact && other.kind === row.kind && other.category === row.category) {
+          if (other.file && other.file!==file) dependencies.add(other.file)
+          duplicates++
+          return
+        }
         const differentIds = bankId && other.bankId && other.source === source && bankId !== other.bankId
         const pending = (other.kind === 'Pending') !== (row.kind === 'Pending')
         if (sameId || (pending && sameDetail && Math.abs(Date.parse(date) - Date.parse(other.date)) <= 14 * 86400000)
           || (exact && !differentIds && other.file !== file)) candidates.push(other)
       }
       rows.push(row)
+      add(row)
       if (candidates.length) conflicts.push({row, candidates})
     } catch (e) { rejected.push('Row ' + (i+2) + ' · ' + (e as Error).message) }
   })
   const coverage = m.from && !rejected.length ? [{account, currency, from:m.from, to:m.to}] : []
-  return { file, replay, rows, rejected, duplicates, conflicts, coverage, correcting, previous, zeroRows, replaced:replaced.size }
+  const valid = rows.length>0 || (data.rows.some(r=>r.file!==file) && (duplicates>0 || (zeroRows>0 && coverage.length>0)))
+  return { file, replay, valid, dependencies:[...dependencies], rows, rejected, duplicates, conflicts, coverage, correcting, previous, zeroRows, replaced:replaced.size }
 }
 
 export function accept(data: Ledger, preview: Preview, choices: Choices): Ledger {
   if (preview.replay) return data
-  if (preview.correcting && (preview.rejected.length || !preview.rows.length)) throw Error('Resolve rejected rows before replacing this import.')
+  if (!preview.valid || (preview.correcting && preview.rejected.length)) throw Error('Resolve rejected rows before replacing this import.')
+  const dependencies = new Set(preview.dependencies)
   const remove = new Set<string>()
   for (const {row,candidates} of preview.conflicts) {
     const action = choices[row.id]?.action
     if (!action) throw Error('Resolve all potential duplicates first.')
-    if (action === 'skip') remove.add(row.id)
-    else if (action !== 'keep') {
+    if (action === 'skip') {
+      remove.add(row.id)
+      for (const match of candidates) if (match.file && match.file!==preview.file) dependencies.add(match.file)
+    } else if (action !== 'keep') {
       if (!candidates.some(r => r.id === action && r.kind === 'Pending') || remove.has(action)) throw Error('Choose a distinct pending item.')
       remove.add(action)
     }
   }
-  const added = preview.rows.map(r => ({ ...r, kind:choices[r.id]?.kind ?? r.kind }))
+  const added = preview.rows.map(r => choices[r.id]?.kind ? {...r,kind:choices[r.id].kind!,reviewed:true} : r)
   const retained = data.rows.filter(r => r.file !== preview.file)
   const rows = [...retained,...added].filter(r => !remove.has(r.id))
   if (!rows.length || rows.length > 10000) throw Error('Keep between 1 and 10,000 transactions.')
-  const files = data.files.filter(f => f.id !== preview.file)
-  files.push({id:preview.file, coverage:preview.coverage})
+  // An overlapping statement skipped rows owned by the corrected file. Reconfirm it before claiming zero.
+  const files = data.files.filter(f => f.id !== preview.file).map(f => {
+    if (!preview.correcting) return f
+    const depends = f.dependsOn?.includes(preview.file) ?? f.coverage.some(c =>
+      data.rows.some(r => r.file===preview.file && r.account===c.account && r.currency===c.currency && r.date>=c.from && r.date<=c.to))
+    return depends ? {...f,coverage:[]} : f
+  })
+  files.push({id:preview.file, coverage:preview.coverage,dependsOn:[...dependencies]})
   return { rows, coverage:mergeCoverage(files.flatMap(f => f.coverage)), files }
 }
